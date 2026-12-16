@@ -1,0 +1,3479 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>쫄병스낵 퍼즐 보블 - Retro Arcade</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Jua&family=Press+Start+2P&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-dark: #14100a;
+      --cabinet-border: #5c4324;
+      --accent-gold: #f5c542;
+      --accent-green: #78a832;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: radial-gradient(circle at center, #2e2416 0%, #120d08 100%);
+      color: #fff;
+      font-family: 'Jua', 'Press Start 2P', sans-serif;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .arcade-wrapper {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      max-width: 760px;
+      height: auto;
+      max-height: 100vh;
+      padding: 6px;
+      gap: 6px;
+    }
+
+    /* Top Korean Arcade-Snack HUD Bar */
+    .hud-bar {
+      width: min(100%, calc((100vh - 104px) * 4 / 3));
+      max-width: 740px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: linear-gradient(180deg, #4a5428 0%, #2c3318 100%);
+      border: 2px solid #d49b35;
+      border-radius: 10px;
+      padding: 6px 12px;
+      box-shadow: 0 4px 15px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 240, 180, 0.25);
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .hud-stats {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      font-size: clamp(11px, 2vw, 14px);
+      letter-spacing: 0.5px;
+    }
+
+    .stat-item {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      text-shadow: 2px 2px 0 #000;
+    }
+
+    .stat-label {
+      color: #f0dfb4;
+      font-size: 0.9em;
+    }
+
+    .stat-val {
+      font-family: 'Press Start 2P', monospace;
+      font-size: 0.8em;
+    }
+
+    .stat-score .stat-val { color: #ffe66d; }
+    .stat-high .stat-val  { color: #ff9f43; }
+    .stat-round .stat-val { color: #a8ff52; }
+
+    .hud-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .retro-btn {
+      font-family: 'Jua', sans-serif;
+      font-size: clamp(11px, 1.8vw, 13px);
+      color: #fff;
+      background: linear-gradient(180deg, #8c5a2b 0%, #573415 100%);
+      border: 2px solid #e0a853;
+      border-bottom-color: #2e1a08;
+      border-right-color: #2e1a08;
+      border-radius: 6px;
+      padding: 5px 10px;
+      cursor: pointer;
+      transition: transform 0.08s ease, filter 0.15s ease;
+      box-shadow: 0 3px 0 #261507;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .retro-btn:hover {
+      filter: brightness(1.15);
+    }
+
+    .retro-btn:active {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 #261507;
+    }
+
+    .retro-btn.muted {
+      background: linear-gradient(180deg, #852822 0%, #4d1410 100%);
+      border-color: #d95b52;
+    }
+
+    /* Main 4:3 Arcade Canvas Stage */
+    .canvas-stage {
+      position: relative;
+      width: 100%;
+      max-width: 740px;
+      flex: 0 1 auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .canvas-frame {
+      position: relative;
+      width: min(100%, calc((100vh - 104px) * 4 / 3));
+      aspect-ratio: 4 / 3;
+      max-width: 100%;
+      border: 4px solid #8a642c;
+      border-radius: 10px;
+      box-shadow:
+        0 0 0 2px #2b1d0b,
+        0 12px 35px rgba(0, 0, 0, 0.85),
+        0 0 25px rgba(212, 155, 53, 0.25);
+      overflow: hidden;
+      background: #1c140e;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: crosshair;
+      touch-action: none;
+    }
+
+    /* Overlay Modal for Game Over & Score Board */
+    .overlay-modal {
+      position: absolute;
+      inset: 0;
+      background: rgba(16, 11, 6, 0.82);
+      backdrop-filter: blur(3px);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 20;
+      padding: 20px;
+      text-align: center;
+    }
+
+    .overlay-modal.visible {
+      display: flex;
+      animation: fadeIn 0.25s ease-out;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: scale(0.95); }
+      to { opacity: 1; transform: scale(1); }
+    }
+
+    .modal-box {
+      background: linear-gradient(180deg, #3e4722 0%, #212612 100%);
+      border: 4px solid #f5c542;
+      border-radius: 14px;
+      padding: 18px 20px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.85), inset 0 0 15px rgba(245, 197, 66, 0.2);
+      width: min(94%, 440px);
+      max-height: 92%;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      overflow-y: auto;
+    }
+
+    .modal-tabs {
+      display: flex;
+      gap: 6px;
+      width: 100%;
+    }
+
+    .tab-btn {
+      flex: 1;
+      font-family: 'Jua', sans-serif;
+      font-size: clamp(12px, 2vw, 14px);
+      padding: 7px 10px;
+      border-radius: 8px;
+      border: 2px solid #7d6232;
+      background: #232912;
+      color: #d4c39e;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .tab-btn.active {
+      background: linear-gradient(180deg, #f5c542 0%, #d48c19 100%);
+      color: #211304;
+      border-color: #fff3b0;
+      box-shadow: 0 2px 0 #7a4900;
+    }
+
+    .tab-panel {
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+      width: 100%;
+    }
+
+    .tab-panel.active {
+      display: flex;
+    }
+
+    .cert-card {
+      background: linear-gradient(180deg, #2b1d0e 0%, #170f07 100%);
+      border: 2px solid #d49b35;
+      border-radius: 10px;
+      padding: 12px 14px;
+      box-shadow: inset 0 0 12px rgba(245, 197, 66, 0.14);
+    }
+
+    .cert-rank-badge {
+      display: inline-block;
+      background: #c91c1c;
+      color: #ffe852;
+      border: 1.5px solid #ffe852;
+      border-radius: 999px;
+      padding: 2px 12px;
+      font-size: 12px;
+      margin-bottom: 6px;
+    }
+
+    .modal-title {
+      font-size: clamp(20px, 3.8vw, 26px);
+      margin: 0 0 6px 0;
+      color: #ff6b6b;
+      text-shadow: 2px 2px 0 #000;
+    }
+
+    .modal-score {
+      font-family: 'Press Start 2P', monospace;
+      font-size: clamp(13px, 2.3vw, 17px);
+      color: #ffe66d;
+      margin: 4px 0 6px 0;
+      text-shadow: 2px 2px 0 #000;
+    }
+
+    .modal-sub {
+      font-size: clamp(12px, 1.9vw, 14px);
+      color: #e6d8b5;
+      margin: 0;
+      line-height: 1.4;
+    }
+
+    .cert-form {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      width: 100%;
+    }
+
+    .cert-input-row {
+      display: flex;
+      gap: 6px;
+      width: 100%;
+    }
+
+    .cert-input {
+      font-family: 'Jua', sans-serif;
+      font-size: 13px;
+      color: #fff8e7;
+      background: #17120a;
+      border: 2px solid #8c6a32;
+      border-radius: 7px;
+      padding: 7px 10px;
+      outline: none;
+      width: 100%;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    .cert-input:focus {
+      border-color: #ffe066;
+    }
+
+    .cert-input::placeholder {
+      color: #8f7f63;
+    }
+
+    .cert-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      justify-content: center;
+      width: 100%;
+    }
+
+    .action-btn {
+      font-family: 'Jua', sans-serif;
+      font-size: 13px;
+      color: #fff;
+      background: linear-gradient(180deg, #5c7d2c 0%, #374f16 100%);
+      border: 2px solid #a8ff52;
+      border-radius: 7px;
+      padding: 7px 11px;
+      cursor: pointer;
+      box-shadow: 0 3px 0 #1d2b09;
+      transition: transform 0.08s ease, filter 0.15s ease;
+      flex: 1 1 auto;
+    }
+
+    .action-btn:hover { filter: brightness(1.12); }
+    .action-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 #1d2b09; }
+    .action-btn:disabled { opacity: 0.55; cursor: not-allowed; filter: none; }
+
+    .action-btn.secondary {
+      background: linear-gradient(180deg, #3c5c85 0%, #233854 100%);
+      border-color: #7cc4ff;
+      box-shadow: 0 3px 0 #121f30;
+    }
+
+    .action-btn.photo {
+      background: linear-gradient(180deg, #a64b2a 0%, #6b2b14 100%);
+      border-color: #ffad75;
+      box-shadow: 0 3px 0 #3b1507;
+    }
+
+    .board-list {
+      width: 100%;
+      max-height: 215px;
+      overflow-y: auto;
+      background: rgba(15, 11, 6, 0.85);
+      border: 2px solid #7d6232;
+      border-radius: 9px;
+      padding: 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      text-align: left;
+    }
+
+    .board-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: rgba(58, 69, 32, 0.55);
+      border: 1px solid rgba(245, 197, 66, 0.25);
+      border-radius: 7px;
+      padding: 6px 9px;
+      font-size: 12px;
+    }
+
+    .board-item.mine {
+      border-color: #ffe852;
+      background: rgba(158, 107, 32, 0.45);
+    }
+
+    .board-rank {
+      font-family: 'Press Start 2P', monospace;
+      font-size: 11px;
+      color: #ffe66d;
+      min-width: 26px;
+      text-align: center;
+    }
+
+    .board-info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .board-nick {
+      color: #fff5d6;
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+
+    .board-tag {
+      font-size: 10px;
+      background: #2e2012;
+      color: #a8ff52;
+      border: 1px solid #6b8e23;
+      border-radius: 4px;
+      padding: 0 4px;
+    }
+
+    .board-msg {
+      color: #cfbe9c;
+      font-size: 11px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-top: 1px;
+    }
+
+    .board-score-col {
+      text-align: right;
+      flex-shrink: 0;
+    }
+
+    .board-score-val {
+      font-family: 'Press Start 2P', monospace;
+      font-size: 10px;
+      color: #ffe066;
+    }
+
+    .board-round-val {
+      font-size: 10px;
+      color: #b8d88a;
+      margin-top: 2px;
+    }
+
+    .board-empty {
+      text-align: center;
+      color: #b8a88a;
+      font-size: 13px;
+      padding: 24px 8px;
+    }
+
+    .toast-msg {
+      position: absolute;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(20, 14, 6, 0.94);
+      color: #ffe852;
+      border: 2px solid #f5c542;
+      border-radius: 999px;
+      padding: 6px 16px;
+      font-size: 13px;
+      z-index: 40;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+      white-space: nowrap;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.6);
+    }
+
+    .toast-msg.show {
+      opacity: 1;
+    }
+
+    .modal-footer {
+      display: flex;
+      gap: 8px;
+      justify-content: center;
+      margin-top: 2px;
+    }
+
+    .modal-btn {
+      font-family: 'Jua', sans-serif;
+      font-size: clamp(14px, 2.2vw, 17px);
+      color: #211304;
+      background: linear-gradient(180deg, #ffe066 0%, #f5a623 100%);
+      border: 3px solid #fff3b0;
+      border-bottom-color: #b86e00;
+      border-right-color: #b86e00;
+      border-radius: 8px;
+      padding: 8px 22px;
+      cursor: pointer;
+      box-shadow: 0 4px 0 #7a4900;
+      transition: transform 0.08s ease;
+    }
+
+    .modal-btn:hover {
+      filter: brightness(1.08);
+    }
+
+    .modal-btn:active {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 #7a4900;
+    }
+
+    .modal-btn.close-btn {
+      background: linear-gradient(180deg, #6b705c 0%, #3f4238 100%);
+      color: #fff;
+      border-color: #b7b7a4;
+      border-bottom-color: #22241d;
+      border-right-color: #22241d;
+      box-shadow: 0 4px 0 #1a1c17;
+    }
+
+    /* Bottom controls hint */
+    .footer-hint {
+      font-size: clamp(11px, 1.8vw, 13px);
+      color: #d4c39e;
+      text-align: center;
+      line-height: 1.5;
+      padding: 2px 8px;
+    }
+
+    .footer-hint kbd {
+      background: #3d311e;
+      border: 1px solid #8a6c3c;
+      border-radius: 4px;
+      padding: 1px 6px;
+      color: #ffe66d;
+      font-family: 'Press Start 2P', monospace;
+      font-size: 0.75em;
+    }
+  </style>
+</head>
+<body>
+  <div class="arcade-wrapper">
+    <!-- Top Korean Arcade HUD Bar -->
+    <div class="hud-bar">
+      <div class="hud-stats">
+        <div class="stat-item stat-score">
+          <span class="stat-label">점수</span>
+          <span id="scoreDisplay" class="stat-val">00000000</span>
+        </div>
+        <div class="stat-item stat-high">
+          <span class="stat-label">최고</span>
+          <span id="highScoreDisplay" class="stat-val">00000000</span>
+        </div>
+        <div class="stat-item stat-round">
+          <span class="stat-label">라운드</span>
+          <span id="roundDisplay" class="stat-val">01</span>
+        </div>
+      </div>
+      <div class="hud-controls">
+        <button id="boardBtn" class="retro-btn" title="점수 인증 게시판 열기">🏆 인증게시판</button>
+        <button id="bgmBtn" class="retro-btn" title="배경음악 켜기/끄기">🎵 브금</button>
+        <button id="muteBtn" class="retro-btn" title="전체 사운드 켜기/끄기">🔊 소리</button>
+        <button id="restartBtn" class="retro-btn" title="처음부터 다시 시작">↻ 다시시작</button>
+      </div>
+    </div>
+
+    <!-- Main 4:3 Arcade Canvas -->
+    <div class="canvas-stage">
+      <div class="canvas-frame">
+        <canvas id="gameCanvas"></canvas>
+
+        <!-- Game Over & Score Certification Board Overlay -->
+        <div id="gameOverModal" class="overlay-modal">
+          <div class="modal-box">
+            <div class="modal-tabs">
+              <button id="tabCertBtn" class="tab-btn active">🏅 내 점수 인증</button>
+              <button id="tabBoardBtn" class="tab-btn">🏆 인증 게시판</button>
+            </div>
+
+            <!-- Tab 1: My Score Certification -->
+            <div id="tabCertPanel" class="tab-panel active">
+              <div class="cert-card">
+                <div id="certRankBadge" class="cert-rank-badge">쫄병 이병</div>
+                <h2 id="modalTitle" class="modal-title">작전 종료!</h2>
+                <p id="modalScore" class="modal-score">00000000 PTS</p>
+                <p id="modalSub" class="modal-sub">도달 라운드: ROUND 01</p>
+              </div>
+
+              <div class="cert-form">
+                <div class="cert-input-row">
+                  <input id="nickInput" class="cert-input" type="text" maxlength="12" placeholder="닉네임 (예: 바삭쫄병)" style="flex: 1;" />
+                </div>
+                <div class="cert-input-row">
+                  <input id="msgInput" class="cert-input" type="text" maxlength="30" placeholder="인증 한마디 (예: 오늘 쫄병 다 털었다!)" />
+                </div>
+                <div class="cert-actions">
+                  <button id="submitBoardBtn" class="action-btn">📌 게시판 인증 등록</button>
+                </div>
+                <div class="cert-actions">
+                  <button id="copyCertBtn" class="action-btn secondary">📋 인증 텍스트 복사</button>
+                  <button id="downloadCertBtn" class="action-btn photo">📸 인증샷 저장</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Tab 2: Live Score Certification Board -->
+            <div id="tabBoardPanel" class="tab-panel">
+              <div id="boardList" class="board-list">
+                <div class="board-empty">인증 기록을 불러오는 중...</div>
+              </div>
+            </div>
+
+            <div class="modal-footer">
+              <button id="closeBoardBtn" class="modal-btn close-btn" style="display: none;">계속 플레이</button>
+              <button id="retryBtn" class="modal-btn">↻ 다시 도전!</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="toastMsg" class="toast-msg"></div>
+      </div>
+    </div>
+
+    <!-- Controls Hint -->
+    <div class="footer-hint">
+      <kbd>←</kbd> <kbd>→</kbd> 조준 &nbsp;|&nbsp;
+      <kbd>SPACE</kbd> / <kbd>↑</kbd> 발사 &nbsp;|&nbsp;
+      마우스 이동·클릭 및 모바일 터치 지원
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, collection, addDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    /**
+     * =========================================================================
+     * CORE LAYOUT & PHYSICS CONSTANTS (Classic 4:3 Arcade 640x480)
+     * =========================================================================
+     */
+    const LOGICAL_W = 640;
+    const LOGICAL_H = 480;
+
+    const BUBBLE_R = 16;
+    const BUBBLE_D = BUBBLE_R * 2;          // 32px bubble diameter
+    const ROW_H = BUBBLE_R * Math.sqrt(3);  // ~27.71px hex row height
+
+    const COLS_EVEN = 8;
+    const COLS_ODD = 7;
+
+    const FIELD_W = COLS_EVEN * BUBBLE_D;   // 256px playfield width
+    const FIELD_X = (LOGICAL_W - FIELD_W) / 2; // 192px left & right side panels
+    const FIELD_TOP = 36;
+    const FIELD_BOTTOM = 464;
+    const DANGER_Y = FIELD_BOTTOM - 72;     // 392px warning line
+
+    const LAUNCHER_X = FIELD_X + FIELD_W / 2;
+    const LAUNCHER_Y = FIELD_BOTTOM - 36;
+
+    const MIN_ANGLE = -Math.PI + 0.18;
+    const MAX_ANGLE = -0.18;
+    const SHOOT_SPEED = 10.5;
+    const TOTAL_CLASSIC_ROUNDS = 30;
+
+    function getShotsPerDrop(roundNum) {
+      if (roundNum <= 10) return 8;
+      if (roundNum <= 20) return 7;
+      return 6;
+    }
+
+    /**
+     * =========================================================================
+     * 8 JJOLBYEONG SNACK FLAVORS (Classic 8-Color Puzzle Bobble Palette)
+     *   0: 매콤(빨강) | 1: 안성(주황) | 2: 짜파게티(초록) | 3: BBQ(블랙)
+     *   4: 원조짜장(파랑) | 5: 달고나(노랑) | 6: 커피(화이트) | 7: 왕별(핑크)
+     * =========================================================================
+     */
+    const FLAVORS = [
+      {
+        id: 'spicy',
+        name: '매콤한맛',
+        short: '매콤',
+        bgTop: '#ff7066',
+        bgMid: '#e0241b',
+        bgBot: '#7a0a05',
+        ring: '#ffe44d',
+        face: '#ffd8a8',
+        helmet: '#c91a1a',
+        helmetLight: '#ff6961',
+        crumb: ['#ff473d', '#ffe44d', '#ff9f43']
+      },
+      {
+        id: 'anseong',
+        name: '안성탕면',
+        short: '안성',
+        bgTop: '#ffb74d',
+        bgMid: '#f57c00',
+        bgBot: '#8c3b00',
+        ring: '#64d8ff',
+        face: '#ffe0b2',
+        helmet: '#e66c00',
+        helmetLight: '#ffbc6b',
+        crumb: ['#ff9800', '#64d8ff', '#ffe082']
+      },
+      {
+        id: 'jjapagetti',
+        name: '짜파게티',
+        short: '짜파',
+        bgTop: '#9be64c',
+        bgMid: '#4ca626',
+        bgBot: '#1d4d0c',
+        ring: '#b8ff6b',
+        face: '#f7d6a3',
+        helmet: '#3d7a1c',
+        helmetLight: '#8cd952',
+        crumb: ['#7ed957', '#4a2a0d', '#c5ff8a']
+      },
+      {
+        id: 'bbq',
+        name: '숯불BBQ',
+        short: 'BBQ',
+        bgTop: '#6b6258',
+        bgMid: '#2b241e',
+        bgBot: '#0d0a08',
+        ring: '#e8c47a',
+        face: '#f2c991',
+        helmet: '#29221c',
+        helmetLight: '#6e5e4f',
+        crumb: ['#e8c47a', '#ff6e26', '#4a3d31']
+      },
+      {
+        id: 'og_jjajang',
+        name: '원조짜장',
+        short: '짜장',
+        bgTop: '#64b5f6',
+        bgMid: '#1e6bd6',
+        bgBot: '#0a2966',
+        ring: '#80d8ff',
+        face: '#ffdbb5',
+        helmet: '#d91e1e',
+        helmetLight: '#ff6b6b',
+        crumb: ['#42a5f5', '#ff5252', '#ffe066']
+      },
+      {
+        id: 'dalgona',
+        name: '달고나맛',
+        short: '달고나',
+        bgTop: '#fff176',
+        bgMid: '#f2b705',
+        bgBot: '#8f5900',
+        ring: '#fff9c4',
+        face: '#ffe8ba',
+        helmet: '#d48c19',
+        helmetLight: '#ffe066',
+        crumb: ['#ffe852', '#ffffff', '#e09822']
+      },
+      {
+        id: 'coffee',
+        name: '커피우유',
+        short: '커피',
+        bgTop: '#ffffff',
+        bgMid: '#ede0d1',
+        bgBot: '#9c7e62',
+        ring: '#ffffff',
+        face: '#965a31',
+        helmet: '#fff9f0',
+        helmetLight: '#ffffff',
+        crumb: ['#ffffff', '#8c4f27', '#42a5f5']
+      },
+      {
+        id: 'star',
+        name: '왕별스낵',
+        short: '왕별',
+        bgTop: '#ff80cc',
+        bgMid: '#e6198e',
+        bgBot: '#730544',
+        ring: '#ffb8e6',
+        face: '#ffd9b3',
+        helmet: '#e6b800',
+        helmetLight: '#fff080',
+        crumb: ['#ff4db8', '#ffe852', '#ffffff']
+      }
+    ];
+
+    /**
+     * =========================================================================
+     * 30 AUTHENTIC PUZZLE BOBBLE ARCADE STAGES (Rounds 01 ~ 30)
+     * Color mapping (exact classic Puzzle Bobble progression):
+     *   0: 매콤(빨강) | 5: 달고나(노랑) | 4: 원조짜장(파랑) | 2: 짜파게티(초록)
+     *   1: 안성(주황) | 7: 왕별(핑크)   | 6: 커피(화이트)   | 3: BBQ(블랙)
+     * Rounds 01-03: 4 flavors | 04-06: 5 flavors | 07-09: 6 flavors
+     * Rounds 10-12: 7 flavors | 13-30: All 8 flavors!
+     * =========================================================================
+     */
+    const STAGES = [
+      // ROUND 01: Classic Original Stage 1 (Exact screenshot layout: R, Y, B, G)
+      [
+        '00554422',
+        '0055442',
+        '44220055',
+        '4220055'
+      ],
+      // ROUND 02: Classic Hanging Diagonal Chain (4 flavors)
+      [
+        '....0...',
+        '...05...',
+        '...54...',
+        '..42....',
+        '..20....',
+        '.05.....',
+        '.54.....'
+      ],
+      // ROUND 03: Twin Towers & Bridge (4 flavors)
+      [
+        '00....22',
+        '05....42',
+        '550..244',
+        '5400224',
+        '.445500.'
+      ],
+      // ROUND 04: Inverted Pyramid (5 flavors: +안성)
+      [
+        '01245012',
+        '0124501',
+        '.124501.',
+        '.12450.',
+        '..2450..',
+        '..245...'
+      ],
+      // ROUND 05: Three Hanging Lanterns (5 flavors)
+      [
+        '0..5..4.',
+        '00.55.4',
+        '.11.22.4',
+        '.10.25.',
+        '..00.55.'
+      ],
+      // ROUND 06: Honeycomb Arch (5 flavors)
+      [
+        '11000011',
+        '1225521',
+        '224..422',
+        '44....4',
+        '55....55'
+      ],
+      // ROUND 07: Double Zig-Zag Strips (6 flavors: +왕별)
+      [
+        '00774422',
+        '.07442.',
+        '.551177.',
+        '..5117.',
+        '..2200..'
+      ],
+      // ROUND 08: Classic X-Cross Hourglass (6 flavors)
+      [
+        '77001177',
+        '.70117.',
+        '..2255..',
+        '.44254.',
+        '44001144'
+      ],
+      // ROUND 09: Hanging V-Curtains (6 flavors)
+      [
+        '05421705',
+        '054.170',
+        '54...705',
+        '5.....0',
+        '2.....11'
+      ],
+      // ROUND 10: Fortress Gate (7 flavors: +커피)
+      [
+        '66000066',
+        '6117716',
+        '22555522',
+        '244..42',
+        '44....44'
+      ],
+      // ROUND 11: Diagonal Stripes (7 flavors)
+      [
+        '01245670',
+        '1245670',
+        '24567012',
+        '4567012',
+        '56701245'
+      ],
+      // ROUND 12: Triple Diamond Clusters (7 flavors)
+      [
+        '00.66.77',
+        '01.62.7',
+        '11422577',
+        '.44.55.',
+        '..4..5..'
+      ],
+      // ROUND 13: All 8 Flavors Grand Debut!
+      [
+        '01234567',
+        '0123456',
+        '76543210',
+        '7654321'
+      ],
+      // ROUND 14: Twin Pendulums (8 flavors)
+      [
+        '.3....6.',
+        '30....67',
+        '001..577',
+        '.12..54',
+        '.22..44.'
+      ],
+      // ROUND 15: Royal Crown (8 flavors)
+      [
+        '3..55..3',
+        '30.57.0',
+        '00177100',
+        '2214412',
+        '26644662'
+      ],
+      // ROUND 16: Checkerboard Vault (8 flavors)
+      [
+        '03034646',
+        '1212575',
+        '30306464',
+        '2121757',
+        '.05..27.'
+      ],
+      // ROUND 17: Hanging Icicles (8 flavors)
+      [
+        '0.2.4.6.',
+        '0123456',
+        '.1.3.5.7',
+        '.1.3.5.',
+        '..7.0.2.'
+      ],
+      // ROUND 18: Twin Rings (8 flavors)
+      [
+        '.00..77.',
+        '0110766',
+        '12.07.65',
+        '22.33.5',
+        '.443344.'
+      ],
+      // ROUND 19: Snack Staircase (8 flavors)
+      [
+        '33333333',
+        '0011224',
+        '.556677.',
+        '..0011.',
+        '...22...',
+        '...44...'
+      ],
+      // ROUND 20: Boss Midpoint Citadel (8 flavors)
+      [
+        '33666633',
+        '3770073',
+        '11222211',
+        '1445541',
+        '.400774.'
+      ],
+      // ROUND 21: Cascade Waves (8 flavors)
+      [
+        '00112233',
+        '.44556.',
+        '77001122',
+        '.33445.',
+        '66770011'
+      ],
+      // ROUND 22: Narrow Corridor (8 flavors)
+      [
+        '330..766',
+        '301..56',
+        '012..455',
+        '122..44',
+        '233..667'
+      ],
+      // ROUND 23: Honeycomb Matrix (8 flavors)
+      [
+        '70707070',
+        '1234561',
+        '07070707',
+        '6543216',
+        '.33..55.'
+      ],
+      // ROUND 24: Hanging Pillars of 8 (8 flavors)
+      [
+        '01.23.45',
+        '01.23.4',
+        '67.01.23',
+        '67.01.2',
+        '45.67.01'
+      ],
+      // ROUND 25: Great Pyramid (8 flavors)
+      [
+        '66777766',
+        '6500056',
+        '.541145.',
+        '.43223.',
+        '..3333..',
+        '..0770..'
+      ],
+      // ROUND 26: Twin Forks (8 flavors)
+      [
+        '00333377',
+        '0136637',
+        '112..577',
+        '224..55',
+        '440..112'
+      ],
+      // ROUND 27: Color Labyrinth (8 flavors)
+      [
+        '30124567',
+        '3765421',
+        '01234567',
+        '7654321',
+        '12345670'
+      ],
+      // ROUND 28: Iron Curtain (8 flavors)
+      [
+        '33333333',
+        '6677006',
+        '11224455',
+        '5544221',
+        '.770066.'
+      ],
+      // ROUND 29: Penultimate Gauntlet (8 flavors)
+      [
+        '07162534',
+        '7162534',
+        '43526170',
+        '3526170',
+        '00336677'
+      ],
+      // ROUND 30: FINAL ROUND - Classic Puzzle Bobble Grand Finale!
+      [
+        '33666633',
+        '3007703',
+        '11555511',
+        '1224421',
+        '77001166',
+        '.44225.'
+      ]
+    ];
+
+    /**
+     * =========================================================================
+     * AUDIO ENGINE (Web Audio API Retro Crunch SFX + Chiptune Arcade BGM)
+     * =========================================================================
+     */
+    const BGM_MELODY = [
+      // Bar 1 (C Major bouncy theme)
+      72, 0, 76, 0, 79, 0, 76, 79, 81, 0, 79, 0, 76, 0, 72, 0,
+      // Bar 2 (G7)
+      74, 0, 77, 0, 79, 0, 77, 74, 76, 0, 79, 0, 72, 0, 0, 0,
+      // Bar 3 (F Major)
+      77, 0, 81, 0, 84, 0, 81, 77, 79, 0, 76, 0, 72, 0, 76, 0,
+      // Bar 4 (Dm7 -> G7)
+      74, 0, 77, 0, 81, 0, 79, 77, 79, 0, 83, 0, 84, 0, 0, 0,
+      // Bar 5 (Am)
+      81, 0, 79, 76, 81, 0, 84, 0, 83, 0, 81, 79, 76, 0, 0, 0,
+      // Bar 6 (F -> G)
+      77, 0, 76, 74, 77, 0, 81, 0, 79, 0, 77, 76, 74, 0, 0, 0,
+      // Bar 7 (C -> E7 -> Am)
+      72, 0, 76, 0, 79, 0, 83, 0, 84, 0, 81, 0, 79, 0, 76, 0,
+      // Bar 8 (Dm -> G7 -> C turnaround)
+      77, 0, 74, 0, 79, 0, 83, 0, 84, 0, 0, 0, 79, 0, 0, 0
+    ];
+
+    const BGM_BASS = [
+      // Bar 1
+      48, 0, 60, 0, 55, 0, 60, 0, 48, 0, 60, 0, 52, 0, 55, 0,
+      // Bar 2
+      50, 0, 62, 0, 55, 0, 62, 0, 48, 0, 60, 0, 55, 0, 52, 0,
+      // Bar 3
+      53, 0, 65, 0, 60, 0, 65, 0, 48, 0, 60, 0, 55, 0, 52, 0,
+      // Bar 4
+      50, 0, 62, 0, 53, 0, 65, 0, 55, 0, 67, 0, 60, 0, 55, 0,
+      // Bar 5
+      57, 0, 69, 0, 64, 0, 69, 0, 52, 0, 64, 0, 59, 0, 64, 0,
+      // Bar 6
+      53, 0, 65, 0, 60, 0, 65, 0, 55, 0, 67, 0, 62, 0, 67, 0,
+      // Bar 7
+      48, 0, 60, 0, 52, 0, 64, 0, 57, 0, 69, 0, 55, 0, 67, 0,
+      // Bar 8
+      53, 0, 65, 0, 55, 0, 67, 0, 48, 0, 60, 0, 48, 0, 0, 0
+    ];
+
+    class SoundEngine {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+        this.bgmEnabled = true;
+        this.bgmTimer = null;
+        this.bgmStep = 0;
+        this.bgmNextTime = 0;
+        this.hatBuffer = null;
+        this.isDangerFn = () => false;
+        this.isPausedFn = () => false;
+      }
+
+      midiToFreq(midi) {
+        return 440 * Math.pow(2, (midi - 69) / 12);
+      }
+
+      ensureContext() {
+        if (this.muted) return null;
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+        if (this.ctx && !this.hatBuffer) {
+          const len = Math.floor(this.ctx.sampleRate * 0.03);
+          const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+          const data = buf.getChannelData(0);
+          for (let i = 0; i < len; i++) {
+            data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.25));
+          }
+          this.hatBuffer = buf;
+        }
+        return this.ctx;
+      }
+
+      startBgm() {
+        if (this.muted || !this.bgmEnabled) return;
+        const ctx = this.ensureContext();
+        if (!ctx) return;
+        if (this.bgmTimer) return;
+
+        this.bgmNextTime = ctx.currentTime + 0.04;
+        this.bgmTimer = setInterval(() => this.scheduleBgm(), 35);
+      }
+
+      stopBgm() {
+        if (this.bgmTimer) {
+          clearInterval(this.bgmTimer);
+          this.bgmTimer = null;
+        }
+      }
+
+      scheduleBgm() {
+        if (this.muted || !this.bgmEnabled || !this.ctx || this.ctx.state !== 'running') return;
+
+        if (this.isPausedFn()) {
+          this.bgmNextTime = this.ctx.currentTime + 0.05;
+          return;
+        }
+
+        const danger = this.isDangerFn();
+        const bpm = danger ? 168 : 132;
+        const stepDur = (60 / bpm) / 4; // 16th note duration
+        const pitchShift = danger ? 1 : 0; // +1 semitone tension when in danger!
+
+        while (this.bgmNextTime < this.ctx.currentTime + 0.12) {
+          const idx = this.bgmStep % BGM_MELODY.length;
+          const melNote = BGM_MELODY[idx];
+          const bassNote = BGM_BASS[idx];
+          const t = this.bgmNextTime;
+
+          // Lead chiptune square melody
+          if (melNote > 0) {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'square';
+            osc.frequency.setValueAtTime(this.midiToFreq(melNote + pitchShift), t);
+            gain.gain.setValueAtTime(0.026, t);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + stepDur * 1.45);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(t);
+            osc.stop(t + stepDur * 1.5);
+          }
+
+          // Warm triangle walking bass
+          if (bassNote > 0) {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(this.midiToFreq(bassNote + pitchShift), t);
+            gain.gain.setValueAtTime(0.052, t);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + stepDur * 1.65);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(t);
+            osc.stop(t + stepDur * 1.7);
+          }
+
+          // Crisp off-beat arcade hi-hat pulse
+          if (this.hatBuffer && (idx % 4 === 2)) {
+            const src = this.ctx.createBufferSource();
+            src.buffer = this.hatBuffer;
+            const filter = this.ctx.createBiquadFilter();
+            filter.type = 'highpass';
+            filter.frequency.setValueAtTime(6500, t);
+            const gain = this.ctx.createGain();
+            gain.gain.setValueAtTime(0.018, t);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.028);
+            src.connect(filter);
+            filter.connect(gain);
+            gain.connect(this.ctx.destination);
+            src.start(t);
+          }
+
+          this.bgmNextTime += stepDur;
+          this.bgmStep = (this.bgmStep + 1) % BGM_MELODY.length;
+        }
+      }
+
+      playTone(freqStart, freqEnd, duration, type = 'square', gainVal = 0.08, delay = 0) {
+        const ctx = this.ensureContext();
+        if (!ctx) return;
+        const now = ctx.currentTime + delay;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freqStart, now);
+        if (freqEnd !== freqStart) {
+          osc.frequency.exponentialRampToValueAtTime(Math.max(20, freqEnd), now + duration);
+        }
+        gain.gain.setValueAtTime(gainVal, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + duration);
+      }
+
+      playCrunchNoise(duration = 0.14, gainVal = 0.12, delay = 0) {
+        const ctx = this.ensureContext();
+        if (!ctx) return;
+        const now = ctx.currentTime + delay;
+        const bufferSize = Math.floor(ctx.sampleRate * duration);
+        const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+          data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.35));
+        }
+        const noise = ctx.createBufferSource();
+        noise.buffer = buffer;
+
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.setValueAtTime(1600, now);
+        filter.Q.setValueAtTime(1.2, now);
+
+        const gain = ctx.createGain();
+        gain.gain.setValueAtTime(gainVal, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+        noise.connect(filter);
+        filter.connect(gain);
+        gain.connect(ctx.destination);
+        noise.start(now);
+      }
+
+      shoot() {
+        this.playTone(260, 620, 0.09, 'triangle', 0.1);
+      }
+
+      bounce() {
+        this.playTone(520, 400, 0.05, 'square', 0.05);
+      }
+
+      stick() {
+        this.playTone(190, 130, 0.07, 'sine', 0.09);
+      }
+
+      pop(count) {
+        this.playCrunchNoise(0.15, 0.14, 0);
+        const base = 440 + Math.min(count, 6) * 45;
+        this.playTone(base, base * 1.45, 0.1, 'square', 0.07, 0);
+        this.playTone(base * 1.25, base * 1.8, 0.12, 'triangle', 0.07, 0.05);
+      }
+
+      dropBonus() {
+        this.playTone(523, 784, 0.12, 'triangle', 0.08, 0);
+        this.playTone(659, 1046, 0.15, 'triangle', 0.08, 0.07);
+      }
+
+      ceilingDrop() {
+        this.playTone(130, 75, 0.18, 'sawtooth', 0.09);
+      }
+
+      roundClear() {
+        const notes = [523.25, 659.25, 783.99, 1046.5];
+        notes.forEach((n, idx) => {
+          this.playTone(n, n, 0.14, 'square', 0.07, idx * 0.11);
+        });
+      }
+
+      gameOver() {
+        const notes = [392, 349.23, 311.13, 261.63];
+        notes.forEach((n, idx) => {
+          this.playTone(n, n * 0.92, 0.22, 'sawtooth', 0.08, idx * 0.16);
+        });
+      }
+    }
+
+    const sfx = new SoundEngine();
+
+    /**
+     * =========================================================================
+     * 4x HIGH-RES OFFSCREEN BUBBLE SPRITE GENERATOR (128x128 per flavor)
+     * Jjolbyeong character fills the center clearly with flavor-specific traits!
+     * =========================================================================
+     */
+    const bubbleSprites = [];
+
+    function drawMiniStar(ctx, cx, cy, outerR, innerR, color, stroke) {
+      ctx.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const r = i % 2 === 0 ? outerR : innerR;
+        const a = -Math.PI / 2 + (i * Math.PI) / 5;
+        const x = cx + Math.cos(a) * r;
+        const y = cy + Math.sin(a) * r;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.closePath();
+      ctx.fillStyle = color;
+      ctx.fill();
+      if (stroke) {
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+    }
+
+    function createBubbleSprite(flavor) {
+      const S = 128; // 4x resolution for crisp rendering
+      const c = document.createElement('canvas');
+      c.width = S;
+      c.height = S;
+      const g = c.getContext('2d');
+      const cx = S / 2;
+      const cy = S / 2;
+      const R = 58;
+
+      // 1. Base glossy bubble sphere
+      const grad = g.createRadialGradient(cx - 18, cy - 22, 8, cx, cy, R);
+      grad.addColorStop(0, flavor.bgTop);
+      grad.addColorStop(0.65, flavor.bgMid);
+      grad.addColorStop(1, flavor.bgBot);
+
+      g.beginPath();
+      g.arc(cx, cy, R, 0, Math.PI * 2);
+      g.fillStyle = grad;
+      g.fill();
+
+      // Vibrant outer color ring for instant color recognition
+      g.lineWidth = 6;
+      g.strokeStyle = flavor.ring;
+      g.stroke();
+
+      // Subtle dark outer outline
+      g.beginPath();
+      g.arc(cx, cy, R + 2, 0, Math.PI * 2);
+      g.lineWidth = 3;
+      g.strokeStyle = 'rgba(0,0,0,0.65)';
+      g.stroke();
+
+      // Clip interior for character + decorations
+      g.save();
+      g.beginPath();
+      g.arc(cx, cy, R - 3, 0, Math.PI * 2);
+      g.clip();
+
+      // Flavor-specific background accent
+      if (flavor.id === 'coffee') {
+        // Blue striped straw on right
+        g.save();
+        g.translate(cx + 26, cy - 26);
+        g.rotate(0.45);
+        g.fillStyle = '#ffffff';
+        g.fillRect(-6, -24, 12, 42);
+        g.fillStyle = '#2c82e6';
+        for (let sy = -20; sy < 16; sy += 8) {
+          g.fillRect(-6, sy, 12, 4);
+        }
+        g.strokeStyle = '#1b3d6b';
+        g.lineWidth = 2;
+        g.strokeRect(-6, -24, 12, 42);
+        g.restore();
+      } else if (flavor.id === 'dalgona') {
+        // Cute white rabbit ears behind dalgona Jjolbyeong!
+        for (const side of [-1, 1]) {
+          g.save();
+          g.translate(cx + side * 16, cy - 30);
+          g.rotate(side * 0.18);
+          g.beginPath();
+          g.ellipse(0, 0, 9, 22, 0, 0, Math.PI * 2);
+          g.fillStyle = '#ffffff';
+          g.fill();
+          g.lineWidth = 3;
+          g.strokeStyle = '#753f00';
+          g.stroke();
+          g.beginPath();
+          g.ellipse(0, 2, 4.5, 13, 0, 0, Math.PI * 2);
+          g.fillStyle = '#ff99a8';
+          g.fill();
+          g.restore();
+        }
+      }
+
+      // 2. Central Jjolbyeong Character Head (Large, clear focal point!)
+      const headY = cy + 6;
+      const headRx = 34;
+      const headRy = 31;
+
+      // Ears
+      g.fillStyle = flavor.face;
+      g.strokeStyle = '#3b210e';
+      g.lineWidth = 3;
+      for (const side of [-1, 1]) {
+        g.beginPath();
+        g.arc(cx + side * (headRx - 2), headY + 2, 8, 0, Math.PI * 2);
+        g.fill();
+        g.stroke();
+      }
+
+      // Crunchy round snack face
+      g.beginPath();
+      g.ellipse(cx, headY, headRx, headRy, 0, 0, Math.PI * 2);
+      const faceGrad = g.createRadialGradient(cx - 8, headY - 10, 4, cx, headY, headRx);
+      faceGrad.addColorStop(0, '#fff2d6');
+      faceGrad.addColorStop(0.35, flavor.face);
+      faceGrad.addColorStop(1, flavor.id === 'coffee' ? '#522c14' : '#d69956');
+      g.fillStyle = faceGrad;
+      g.fill();
+      g.lineWidth = 3.5;
+      g.strokeStyle = '#3b210e';
+      g.stroke();
+
+      // Subtle crunchy noodle texture dots on cheeks
+      g.fillStyle = 'rgba(130, 70, 20, 0.16)';
+      g.beginPath();
+      g.arc(cx - 21, headY + 12, 3, 0, Math.PI * 2);
+      g.arc(cx + 22, headY + 10, 2.5, 0, Math.PI * 2);
+      g.fill();
+
+      // 3. Helmet / Hat per Flavor
+      if (flavor.id === 'og_jjajang') {
+        // 2003 Original Jjolbyeong Jjajang Red Cap with green '卒' emblem
+        g.beginPath();
+        g.arc(cx, headY - 8, 35, Math.PI, 0);
+        g.closePath();
+        g.fillStyle = '#d91e1e';
+        g.fill();
+        g.lineWidth = 3.5;
+        g.strokeStyle = '#4a0808';
+        g.stroke();
+
+        // Cap lower gold trim
+        g.fillStyle = '#ffe052';
+        g.fillRect(cx - 35, headY - 11, 70, 5);
+        g.strokeRect(cx - 35, headY - 11, 70, 5);
+
+        // White medallion + green '卒'
+        g.beginPath();
+        g.arc(cx, headY - 24, 13, 0, Math.PI * 2);
+        g.fillStyle = '#ffffff';
+        g.fill();
+        g.lineWidth = 2.5;
+        g.strokeStyle = '#2d8a3e';
+        g.stroke();
+
+        g.fillStyle = '#207a32';
+        g.font = 'bold 18px sans-serif';
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        g.fillText('卒', cx, headY - 23);
+      } else if (flavor.id === 'dalgona') {
+        // Dalgona Star Medallion on forehead (rabbit ears already behind!)
+        g.beginPath();
+        g.arc(cx, headY - 20, 14, 0, Math.PI * 2);
+        g.fillStyle = '#e8a220';
+        g.fill();
+        g.lineWidth = 2.5;
+        g.strokeStyle = '#754100';
+        g.stroke();
+        drawMiniStar(g, cx, headY - 20, 10, 4.5, '#ffe866', '#8a4c00');
+      } else if (flavor.id === 'coffee') {
+        // Cream froth cap on coffee Jjolbyeong
+        g.beginPath();
+        g.arc(cx - 14, headY - 24, 14, Math.PI, 0);
+        g.arc(cx + 2, headY - 28, 16, Math.PI, 0);
+        g.arc(cx + 18, headY - 22, 12, Math.PI, 0);
+        g.lineTo(cx + 31, headY - 13);
+        g.lineTo(cx - 31, headY - 13);
+        g.closePath();
+        g.fillStyle = '#fff9f0';
+        g.fill();
+        g.lineWidth = 3;
+        g.strokeStyle = '#4a260f';
+        g.stroke();
+      } else {
+        // Classic Jjolbyeong Soldier Helmet (Spicy, Anseong, Jjapagetti, BBQ, Star)
+        const hGrad = g.createLinearGradient(cx - 30, headY - 40, cx + 30, headY - 8);
+        hGrad.addColorStop(0, flavor.helmetLight);
+        hGrad.addColorStop(0.55, flavor.helmet);
+        hGrad.addColorStop(1, '#1a120a');
+
+        g.beginPath();
+        g.arc(cx, headY - 9, 36, Math.PI * 1.03, -0.03);
+        g.quadraticCurveTo(cx, headY - 1, cx - 36, headY - 9);
+        g.closePath();
+        g.fillStyle = hGrad;
+        g.fill();
+        g.lineWidth = 3.5;
+        g.strokeStyle = '#241508';
+        g.stroke();
+
+        // Helmet glossy band
+        g.beginPath();
+        g.ellipse(cx - 12, headY - 29, 10, 4.5, -0.35, 0, Math.PI * 2);
+        g.fillStyle = 'rgba(255,255,255,0.45)';
+        g.fill();
+
+        // Center star badge on helmet
+        const starColor = flavor.id === 'star' ? '#ff2b9c' : '#ffe852';
+        drawMiniStar(g, cx, headY - 23, 10, 4.5, starColor, '#4a2400');
+      }
+
+      // 4. Expressive Eyes & Mouth per Flavor
+      const eyeY = headY + 2;
+      const mouthY = headY + 15;
+
+      // Rosy cheeks
+      g.fillStyle = flavor.id === 'coffee' ? 'rgba(255, 130, 110, 0.5)' : 'rgba(255, 95, 95, 0.45)';
+      g.beginPath();
+      g.ellipse(cx - 21, eyeY + 8, 7, 4.5, 0, 0, Math.PI * 2);
+      g.ellipse(cx + 21, eyeY + 8, 7, 4.5, 0, 0, Math.PI * 2);
+      g.fill();
+
+      if (flavor.id === 'og_jjajang') {
+        // Happy smiling curved eyes (just like the 2003 package!)
+        g.strokeStyle = '#241205';
+        g.lineWidth = 4;
+        g.lineCap = 'round';
+        for (const side of [-1, 1]) {
+          g.beginPath();
+          g.arc(cx + side * 13, eyeY + 3, 7, Math.PI * 1.15, Math.PI * 1.85);
+          g.stroke();
+        }
+        // Big happy smile
+        g.beginPath();
+        g.arc(cx, mouthY - 2, 10, 0.1, Math.PI - 0.1);
+        g.closePath();
+        g.fillStyle = '#c92a2a';
+        g.fill();
+        g.strokeStyle = '#241205';
+        g.lineWidth = 2.5;
+        g.stroke();
+      } else {
+        // Big sparkly eyes
+        for (const side of [-1, 1]) {
+          const ex = cx + side * 13;
+          g.beginPath();
+          g.ellipse(ex, eyeY, 6.5, 8, 0, 0, Math.PI * 2);
+          g.fillStyle = '#1a0e05';
+          g.fill();
+          // Eye sparkles
+          g.beginPath();
+          g.arc(ex - 2, eyeY - 2.5, 2.6, 0, Math.PI * 2);
+          g.fillStyle = '#ffffff';
+          g.fill();
+          g.beginPath();
+          g.arc(ex + 2, eyeY + 2.5, 1.3, 0, Math.PI * 2);
+          g.fill();
+        }
+
+        // Flavor-specific eyebrows & mouths
+        if (flavor.id === 'spicy') {
+          // Fiery determined eyebrows!
+          g.strokeStyle = '#7a0a00';
+          g.lineWidth = 4;
+          g.lineCap = 'round';
+          g.beginPath();
+          g.moveTo(cx - 21, eyeY - 9);
+          g.lineTo(cx - 6, eyeY - 5);
+          g.moveTo(cx + 21, eyeY - 9);
+          g.lineTo(cx + 6, eyeY - 5);
+          g.stroke();
+
+          // Open excited mouth
+          g.beginPath();
+          g.arc(cx, mouthY - 1, 9, 0, Math.PI);
+          g.closePath();
+          g.fillStyle = '#d91e1e';
+          g.fill();
+          g.strokeStyle = '#2b0d05';
+          g.lineWidth = 2.5;
+          g.stroke();
+        } else if (flavor.id === 'jjapagetti') {
+          // Playful jjajang sauce smudge near mouth!
+          g.fillStyle = '#3b1e08';
+          g.beginPath();
+          g.ellipse(cx + 12, mouthY + 2, 7, 4.5, 0.3, 0, Math.PI * 2);
+          g.fill();
+          g.beginPath();
+          g.arc(cx, mouthY - 2, 9, 0.15, Math.PI - 0.15);
+          g.strokeStyle = '#2b1305';
+          g.lineWidth = 3.5;
+          g.stroke();
+        } else if (flavor.id === 'dalgona') {
+          // Cute rabbit 'w' mouth
+          g.strokeStyle = '#4a2305';
+          g.lineWidth = 3;
+          g.lineCap = 'round';
+          g.beginPath();
+          g.arc(cx - 4.5, mouthY - 1, 4.5, 0.1, Math.PI - 0.1);
+          g.stroke();
+          g.beginPath();
+          g.arc(cx + 4.5, mouthY - 1, 4.5, 0.1, Math.PI - 0.1);
+          g.stroke();
+        } else if (flavor.id === 'coffee') {
+          // Energetic grinning coffee mouth with white teeth!
+          g.beginPath();
+          g.arc(cx, mouthY - 3, 11, 0, Math.PI);
+          g.closePath();
+          g.fillStyle = '#240b05';
+          g.fill();
+          g.fillStyle = '#ffffff';
+          g.fillRect(cx - 7, mouthY - 3, 14, 4);
+          g.beginPath();
+          g.arc(cx, mouthY + 5, 5, Math.PI, 0);
+          g.fillStyle = '#ff4d4d';
+          g.fill();
+        } else {
+          // Bright cheerful smile (Anseong, BBQ, Star)
+          g.beginPath();
+          g.arc(cx, mouthY - 2, 10, 0.1, Math.PI - 0.1);
+          g.closePath();
+          g.fillStyle = '#d93829';
+          g.fill();
+          g.strokeStyle = '#2b1305';
+          g.lineWidth = 2.5;
+          g.stroke();
+        }
+      }
+
+      // 5. Compact bottom flavor tag pill (doesn't cover Jjolbyeong's face!)
+      const pillY = S - 21;
+      g.fillStyle = 'rgba(18, 10, 4, 0.82)';
+      g.beginPath();
+      g.roundRect(cx - 26, pillY - 10, 52, 20, 10);
+      g.fill();
+      g.strokeStyle = flavor.ring;
+      g.lineWidth = 2;
+      g.stroke();
+
+      g.fillStyle = '#ffffff';
+      g.font = 'bold 14px "Jua", sans-serif';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText(flavor.short, cx, pillY + 1);
+
+      // 6. Top-left glossy glass highlight
+      g.beginPath();
+      g.ellipse(cx - 24, cy - 32, 16, 8, -0.55, 0, Math.PI * 2);
+      g.fillStyle = 'rgba(255, 255, 255, 0.42)';
+      g.fill();
+
+      g.restore();
+      return c;
+    }
+
+    function initBubbleSprites() {
+      bubbleSprites.length = 0;
+      for (const fl of FLAVORS) {
+        bubbleSprites.push(createBubbleSprite(fl));
+      }
+    }
+
+    /**
+     * =========================================================================
+     * GAME STATE
+     * =========================================================================
+     */
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    const scoreDisplay = document.getElementById('scoreDisplay');
+    const highScoreDisplay = document.getElementById('highScoreDisplay');
+    const roundDisplay = document.getElementById('roundDisplay');
+    const boardBtn = document.getElementById('boardBtn');
+    const bgmBtn = document.getElementById('bgmBtn');
+    const muteBtn = document.getElementById('muteBtn');
+    const restartBtn = document.getElementById('restartBtn');
+    const gameOverModal = document.getElementById('gameOverModal');
+    const tabCertBtn = document.getElementById('tabCertBtn');
+    const tabBoardBtn = document.getElementById('tabBoardBtn');
+    const tabCertPanel = document.getElementById('tabCertPanel');
+    const tabBoardPanel = document.getElementById('tabBoardPanel');
+    const certRankBadge = document.getElementById('certRankBadge');
+    const modalTitle = document.getElementById('modalTitle');
+    const modalScore = document.getElementById('modalScore');
+    const modalSub = document.getElementById('modalSub');
+    const nickInput = document.getElementById('nickInput');
+    const msgInput = document.getElementById('msgInput');
+    const submitBoardBtn = document.getElementById('submitBoardBtn');
+    const copyCertBtn = document.getElementById('copyCertBtn');
+    const downloadCertBtn = document.getElementById('downloadCertBtn');
+    const boardList = document.getElementById('boardList');
+    const closeBoardBtn = document.getElementById('closeBoardBtn');
+    const retryBtn = document.getElementById('retryBtn');
+    const toastMsg = document.getElementById('toastMsg');
+
+    let highScore = 0;
+    let hasSubmittedThisRun = false;
+    let lastSubmittedId = null;
+    let boardEntries = [];
+    let toastTimer = null;
+
+    // Firestore shared certification board state
+    let db = null;
+    let auth = null;
+    let currentUser = null;
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'jjolbyeong-puzzle-bobble';
+
+    const state = {
+      grid: [],           // 2D array of flavor indices (0..7) or null
+      parityOffset: 0,    // 0 or 1: tracks whether row 0 has 8 or 7 cols
+      ceilingDrops: 0,    // Number of times ceiling has descended
+      shotsSinceDrop: 0,  // Shots counter towards getShotsPerDrop(round)
+      aimAngle: -Math.PI / 2,
+      gearAngle: 0,
+      currentColor: 0,
+      nextColor: 1,
+      activeBubble: null, // { x, y, vx, vy, color }
+      fallingBubbles: [], // { x, y, vx, vy, color, rot, vrot }
+      particles: [],      // Crunch crumb particles
+      popups: [],         // Floating text ('바삭!', '+300', etc.)
+      score: 0,
+      round: 1,
+      combo: 0,
+      phase: 'ROUND_BANNER', // 'ROUND_BANNER' | 'PLAYING' | 'ROUND_CLEAR' | 'GAME_OVER'
+      phaseTimer: 0,
+      shakeTimer: 0,
+      cheerTimer: 0,
+      cheerText: '바삭!',
+      blinkTimer: 120,
+      frameCount: 0,
+      keys: { left: false, right: false }
+    };
+
+    /**
+     * =========================================================================
+     * HEX GRID COORDINATE HELPERS
+     * =========================================================================
+     */
+    function isOddRow(row) {
+      return ((row + state.parityOffset) % 2) === 1;
+    }
+
+    function colsInRow(row) {
+      return isOddRow(row) ? COLS_ODD : COLS_EVEN;
+    }
+
+    function getCeilingY() {
+      return FIELD_TOP + state.ceilingDrops * ROW_H;
+    }
+
+    function gridToPixel(row, col) {
+      const odd = isOddRow(row);
+      const x = FIELD_X + BUBBLE_R + col * BUBBLE_D + (odd ? BUBBLE_R : 0);
+      const y = getCeilingY() + BUBBLE_R + row * ROW_H;
+      return { x, y };
+    }
+
+    function getNeighbors(row, col) {
+      const odd = isOddRow(row);
+      const offsets = odd
+        ? [[-1, 0], [-1, 1], [0, -1], [0, 1], [1, 0], [1, 1]]
+        : [[-1, -1], [-1, 0], [0, -1], [0, 1], [1, -1], [1, 0]];
+      const result = [];
+      for (const [dr, dc] of offsets) {
+        const nr = row + dr;
+        const nc = col + dc;
+        if (nr >= 0 && nr < state.grid.length && nc >= 0 && nc < colsInRow(nr)) {
+          result.push([nr, nc]);
+        }
+      }
+      return result;
+    }
+
+    function ensureRow(row) {
+      while (state.grid.length <= row) {
+        const r = state.grid.length;
+        state.grid.push(new Array(colsInRow(r)).fill(null));
+      }
+    }
+
+    function getRemainingColors() {
+      const set = new Set();
+      for (let r = 0; r < state.grid.length; r++) {
+        for (let c = 0; c < state.grid[r].length; c++) {
+          if (state.grid[r][c] !== null) set.add(state.grid[r][c]);
+        }
+      }
+      return Array.from(set);
+    }
+
+    function pickNextColor() {
+      const remaining = getRemainingColors();
+      if (remaining.length === 0) return Math.floor(Math.random() * FLAVORS.length);
+      return remaining[Math.floor(Math.random() * remaining.length)];
+    }
+
+    function isDangerClose() {
+      let maxY = 0;
+      for (let r = 0; r < state.grid.length; r++) {
+        for (let c = 0; c < state.grid[r].length; c++) {
+          if (state.grid[r][c] !== null) {
+            const pos = gridToPixel(r, c);
+            if (pos.y + BUBBLE_R > maxY) maxY = pos.y + BUBBLE_R;
+          }
+        }
+      }
+      return maxY >= DANGER_Y - ROW_H * 1.6;
+    }
+
+    /**
+     * =========================================================================
+     * HUD & CERTIFICATION BOARD
+     * =========================================================================
+     */
+    function updateHUD() {
+      if (state.score > highScore) {
+        highScore = state.score;
+      }
+      scoreDisplay.textContent = String(state.score).padStart(8, '0');
+      highScoreDisplay.textContent = String(highScore).padStart(8, '0');
+      roundDisplay.textContent = String(state.round).padStart(2, '0');
+    }
+
+    function showToast(text) {
+      toastMsg.textContent = text;
+      toastMsg.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toastMsg.classList.remove('show');
+      }, 2200);
+    }
+
+    function getRankTitle(score) {
+      if (score >= 50000) return '👑 바삭 대장군';
+      if (score >= 30000) return '⭐ 쫄병 원사';
+      if (score >= 18000) return '🎖️ 쫄병 병장';
+      if (score >= 10000) return '🔥 쫄병 상병';
+      if (score >= 4000)  return '🍘 쫄병 일병';
+      return '🌱 쫄병 이병';
+    }
+
+    function switchModalTab(tabName) {
+      const isCert = tabName === 'cert';
+      tabCertBtn.classList.toggle('active', isCert);
+      tabBoardBtn.classList.toggle('active', !isCert);
+      tabCertPanel.classList.toggle('active', isCert);
+      tabBoardPanel.classList.toggle('active', !isCert);
+    }
+
+    function renderBoardList() {
+      if (!boardEntries.length) {
+        boardList.innerHTML = '<div class="board-empty">아직 등록된 인증 기록이 없습니다.<br/>첫 번째 바삭 인증의 주인공이 되어보세요!</div>';
+        return;
+      }
+      const sorted = [...boardEntries].sort((a, b) => (b.score || 0) - (a.score || 0)).slice(0, 30);
+      boardList.innerHTML = '';
+      sorted.forEach((entry, idx) => {
+        const item = document.createElement('div');
+        item.className = 'board-item' + (entry.id && entry.id === lastSubmittedId ? ' mine' : '');
+
+        const rankMedal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `${idx + 1}`;
+        const rankEl = document.createElement('div');
+        rankEl.className = 'board-rank';
+        rankEl.textContent = rankMedal;
+
+        const infoEl = document.createElement('div');
+        infoEl.className = 'board-info';
+
+        const nickEl = document.createElement('div');
+        nickEl.className = 'board-nick';
+        nickEl.textContent = entry.nickname || '익명쫄병';
+
+        const tagEl = document.createElement('span');
+        tagEl.className = 'board-tag';
+        tagEl.textContent = entry.rankTitle || getRankTitle(entry.score || 0);
+        nickEl.appendChild(tagEl);
+
+        const msgEl = document.createElement('div');
+        msgEl.className = 'board-msg';
+        msgEl.textContent = entry.message || '바삭하게 클리어!';
+
+        infoEl.appendChild(nickEl);
+        infoEl.appendChild(msgEl);
+
+        const scoreCol = document.createElement('div');
+        scoreCol.className = 'board-score-col';
+
+        const scoreVal = document.createElement('div');
+        scoreVal.className = 'board-score-val';
+        scoreVal.textContent = String(entry.score || 0).padStart(7, '0');
+
+        const roundVal = document.createElement('div');
+        roundVal.className = 'board-round-val';
+        roundVal.textContent = `RD ${String(entry.round || 1).padStart(2, '0')}`;
+
+        scoreCol.appendChild(scoreVal);
+        scoreCol.appendChild(roundVal);
+
+        item.appendChild(rankEl);
+        item.appendChild(infoEl);
+        item.appendChild(scoreCol);
+        boardList.appendChild(item);
+      });
+    }
+
+    async function initScoreBoardStorage() {
+      try {
+        if (typeof __firebase_config === 'undefined') {
+          renderBoardList();
+          return;
+        }
+        const firebaseConfig = JSON.parse(__firebase_config);
+        const app = initializeApp(firebaseConfig);
+        auth = getAuth(app);
+        db = getFirestore(app);
+
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+        currentUser = auth.currentUser;
+        if (!currentUser) return;
+
+        const boardCol = collection(db, 'artifacts', appId, 'public', 'data', 'score_board');
+        onSnapshot(
+          boardCol,
+          (snapshot) => {
+            boardEntries = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+            const top = boardEntries.reduce((m, e) => Math.max(m, e.score || 0), 0);
+            if (top > highScore) {
+              highScore = top;
+              updateHUD();
+            }
+            renderBoardList();
+          },
+          (err) => {
+            console.error('Board sync error:', err);
+            renderBoardList();
+          }
+        );
+      } catch (err) {
+        console.error('Board init fallback:', err);
+        renderBoardList();
+      }
+    }
+
+    async function submitBoardScore() {
+      if (hasSubmittedThisRun) {
+        showToast('이미 이번 판 점수를 인증했습니다!');
+        return;
+      }
+      const nickname = (nickInput.value || '').trim() || '바삭쫄병';
+      const message = (msgInput.value || '').trim() || '쫄병스낵 퍼즐 보블 인증!';
+      const entryData = {
+        nickname,
+        message,
+        score: state.score,
+        round: state.round,
+        rankTitle: getRankTitle(state.score),
+        createdAt: Date.now(),
+        uid: currentUser ? currentUser.uid : 'local'
+      };
+
+      submitBoardBtn.disabled = true;
+      submitBoardBtn.textContent = '등록 중...';
+
+      try {
+        if (db && currentUser) {
+          const boardCol = collection(db, 'artifacts', appId, 'public', 'data', 'score_board');
+          const docRef = await addDoc(boardCol, entryData);
+          lastSubmittedId = docRef.id;
+        } else {
+          const localId = 'local_' + Date.now();
+          lastSubmittedId = localId;
+          boardEntries.push({ id: localId, ...entryData });
+          renderBoardList();
+        }
+        hasSubmittedThisRun = true;
+        submitBoardBtn.textContent = '✅ 게시판 인증 완료!';
+        showToast('인증 게시판에 점수가 등록되었습니다!');
+        switchModalTab('board');
+      } catch (err) {
+        console.error('Submit score error:', err);
+        submitBoardBtn.disabled = false;
+        submitBoardBtn.textContent = '📌 게시판 인증 등록';
+        showToast('등록 중 오류가 발생했습니다.');
+      }
+    }
+
+    function copyCertText() {
+      const nickname = (nickInput.value || '').trim() || '바삭쫄병';
+      const message = (msgInput.value || '').trim() || '오늘도 바삭하게 한 판!';
+      const rank = getRankTitle(state.score);
+      const certText = [
+        '==============================',
+        '🍘 [쫄병스낵 퍼즐 보블] 점수 인증 🍘',
+        '==============================',
+        `▶ 닉네임: ${nickname} (${rank})`,
+        `▶ 최종 점수: ${String(state.score).padStart(8, '0')} PTS`,
+        `▶ 도달 라운드: ROUND ${String(state.round).padStart(2, '0')}`,
+        `▶ 한마디: "${message}"`,
+        '=============================='
+      ].join('\n');
+
+      const ta = document.createElement('textarea');
+      ta.value = certText;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('게시판 인증 텍스트가 복사되었습니다!');
+      } catch (e) {
+        showToast('복사에 실패했습니다.');
+      }
+      document.body.removeChild(ta);
+    }
+
+    function downloadCertImage() {
+      const nickname = (nickInput.value || '').trim() || '바삭쫄병';
+      const message = (msgInput.value || '').trim() || '쫄병스낵 퍼즐 보블 인증!';
+      const rank = getRankTitle(state.score);
+
+      const c = document.createElement('canvas');
+      c.width = 640;
+      c.height = 400;
+      const g = c.getContext('2d');
+
+      // Background
+      const bg = g.createLinearGradient(0, 0, 640, 400);
+      bg.addColorStop(0, '#3e4722');
+      bg.addColorStop(1, '#1b120b');
+      g.fillStyle = bg;
+      g.fillRect(0, 0, 640, 400);
+
+      // Gold frame
+      g.strokeStyle = '#f5c542';
+      g.lineWidth = 8;
+      g.strokeRect(14, 14, 612, 372);
+      g.strokeStyle = '#d49b35';
+      g.lineWidth = 2;
+      g.strokeRect(24, 24, 592, 352);
+
+      // Header ribbon
+      g.fillStyle = '#c91c1c';
+      g.beginPath();
+      g.roundRect(120, 38, 400, 46, 12);
+      g.fill();
+      g.strokeStyle = '#ffe852';
+      g.lineWidth = 3;
+      g.stroke();
+
+      g.fillStyle = '#ffe852';
+      g.font = 'bold 24px "Jua", sans-serif';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText('★ 쫄병스낵 퍼즐 보블 점수 인증서 ★', 320, 62);
+
+      // 8 Flavor mini icons row
+      for (let i = 0; i < bubbleSprites.length; i++) {
+        g.drawImage(bubbleSprites[i], 96 + i * 58, 102, 42, 42);
+      }
+
+      // Score box
+      g.fillStyle = 'rgba(18, 12, 6, 0.82)';
+      g.beginPath();
+      g.roundRect(70, 160, 500, 165, 14);
+      g.fill();
+      g.strokeStyle = '#c4903d';
+      g.lineWidth = 2.5;
+      g.stroke();
+
+      g.fillStyle = '#a8ff52';
+      g.font = 'bold 20px "Jua", sans-serif';
+      g.fillText(`${nickname}  |  ${rank}`, 320, 192);
+
+      g.fillStyle = '#ffe66d';
+      g.font = 'bold 34px "Press Start 2P", monospace';
+      g.fillText(`${String(state.score).padStart(8, '0')}`, 320, 242);
+
+      g.fillStyle = '#f0dfb4';
+      g.font = '18px "Jua", sans-serif';
+      g.fillText(`도달 라운드: ROUND ${String(state.round).padStart(2, '0')}   ·   "${message}"`, 320, 294);
+
+      // Timestamp footer
+      const nowStr = new Date().toLocaleString('ko-KR');
+      g.fillStyle = '#bfae8c';
+      g.font = '13px "Jua", sans-serif';
+      g.fillText(`공식 바삭 인증 시각: ${nowStr}`, 320, 354);
+
+      const link = document.createElement('a');
+      link.download = `jjolbyeong_score_${state.score}.png`;
+      link.href = c.toDataURL('image/png');
+      link.click();
+      showToast('점수 인증샷 이미지가 저장되었습니다!');
+    }
+
+    function openBoardModal() {
+      const isGameOver = state.phase === 'GAME_OVER';
+      closeBoardBtn.style.display = isGameOver ? 'none' : 'inline-block';
+      certRankBadge.textContent = getRankTitle(state.score);
+      modalTitle.textContent = isGameOver ? '작전 종료!' : '현재 진행 점수';
+      modalScore.textContent = `${String(state.score).padStart(8, '0')} PTS`;
+      modalSub.textContent = `도달 라운드: ROUND ${String(state.round).padStart(2, '0')} · 최고: ${String(highScore).padStart(8, '0')}`;
+      submitBoardBtn.disabled = hasSubmittedThisRun || !isGameOver;
+      submitBoardBtn.textContent = hasSubmittedThisRun
+        ? '✅ 게시판 인증 완료!'
+        : (isGameOver ? '📌 게시판 인증 등록' : '게임 종료 후 인증 등록 가능');
+      switchModalTab('board');
+      renderBoardList();
+      gameOverModal.classList.add('visible');
+    }
+
+    /**
+     * =========================================================================
+     * ROUND LOADING, RESET, GAME OVER & PARTICLE HELPERS
+     * =========================================================================
+     */
+    function loadRound(roundNum) {
+      state.round = roundNum;
+      state.grid = [];
+      state.parityOffset = 0;
+      state.ceilingDrops = 0;
+      state.shotsSinceDrop = 0;
+      state.aimAngle = -Math.PI / 2;
+      state.activeBubble = null;
+      state.fallingBubbles = [];
+      state.particles = [];
+      state.popups = [];
+      state.combo = 0;
+      state.phase = 'ROUND_BANNER';
+      state.phaseTimer = 75;
+
+      if (roundNum <= STAGES.length) {
+        const pattern = STAGES[roundNum - 1];
+        for (let r = 0; r < pattern.length; r++) {
+          const cols = colsInRow(r);
+          const rowArr = new Array(cols).fill(null);
+          const line = pattern[r];
+          for (let c = 0; c < Math.min(cols, line.length); c++) {
+            const ch = line[c];
+            if (ch !== '.' && ch !== ' ') {
+              const idx = parseInt(ch, 10);
+              if (!isNaN(idx) && idx >= 0 && idx < FLAVORS.length) {
+                rowArr[c] = idx;
+              }
+            }
+          }
+          state.grid.push(rowArr);
+        }
+      } else {
+        // Infinite procedural rounds after stage 30
+        const rows = Math.min(7, 4 + Math.floor((roundNum - STAGES.length) / 2));
+        for (let r = 0; r < rows; r++) {
+          const cols = colsInRow(r);
+          const rowArr = new Array(cols).fill(null);
+          for (let c = 0; c < cols; c++) {
+            if (r > 0 && Math.random() < 0.14) continue;
+            if (c > 0 && rowArr[c - 1] !== null && Math.random() < 0.45) {
+              rowArr[c] = rowArr[c - 1];
+            } else {
+              rowArr[c] = Math.floor(Math.random() * FLAVORS.length);
+            }
+          }
+          state.grid.push(rowArr);
+        }
+      }
+
+      state.currentColor = pickNextColor();
+      state.nextColor = pickNextColor();
+      updateHUD();
+    }
+
+    function resetGame() {
+      gameOverModal.classList.remove('visible');
+      hasSubmittedThisRun = false;
+      state.score = 0;
+      loadRound(1);
+    }
+
+    function triggerGameOver() {
+      state.phase = 'GAME_OVER';
+      state.activeBubble = null;
+      sfx.gameOver();
+      updateHUD();
+      closeBoardBtn.style.display = 'none';
+      certRankBadge.textContent = getRankTitle(state.score);
+      modalTitle.textContent = '작전 종료!';
+      modalScore.textContent = `${String(state.score).padStart(8, '0')} PTS`;
+      modalSub.textContent = `도달 라운드: ROUND ${String(state.round).padStart(2, '0')} · 게시판에 점수를 인증해 보세요!`;
+      submitBoardBtn.disabled = false;
+      submitBoardBtn.textContent = '📌 게시판 인증 등록';
+      switchModalTab('cert');
+      renderBoardList();
+      gameOverModal.classList.add('visible');
+    }
+
+    function spawnCrunchParticles(x, y, colorIdx, count = 8) {
+      const palette = (FLAVORS[colorIdx] && FLAVORS[colorIdx].crumb) || ['#ffe852', '#d97b29', '#ffffff'];
+      for (let i = 0; i < count; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 1.6 + Math.random() * 3.8;
+        const life = 24 + Math.floor(Math.random() * 18);
+        state.particles.push({
+          x,
+          y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 1.5,
+          size: 3 + Math.random() * 4,
+          color: palette[Math.floor(Math.random() * palette.length)],
+          rot: Math.random() * Math.PI * 2,
+          vrot: (Math.random() - 0.5) * 0.3,
+          life,
+          maxLife: life
+        });
+      }
+    }
+
+    function spawnScorePopup(x, y, text, color = '#ffe66d', size = 16) {
+      state.popups.push({
+        x,
+        y,
+        text,
+        color,
+        size,
+        life: 48,
+        maxLife: 48
+      });
+    }
+
+    /**
+     * =========================================================================
+     * SHOOTING, SNAPPING, MATCH-3 & FLOATING DROP LOGIC
+     * =========================================================================
+     */
+    function fireBubble() {
+      if (state.phase !== 'PLAYING' || state.activeBubble) return;
+      state.activeBubble = {
+        x: LAUNCHER_X,
+        y: LAUNCHER_Y,
+        vx: Math.cos(state.aimAngle) * SHOOT_SPEED,
+        vy: Math.sin(state.aimAngle) * SHOOT_SPEED,
+        color: state.currentColor
+      };
+      state.currentColor = state.nextColor;
+      state.nextColor = pickNextColor();
+      sfx.shoot();
+    }
+
+    function snapBubble(bx, by, color) {
+      let approxRow = Math.round((by - getCeilingY() - BUBBLE_R) / ROW_H);
+      if (approxRow < 0) approxRow = 0;
+
+      let bestRow = -1;
+      let bestCol = -1;
+      let bestDist = Infinity;
+
+      for (let r = Math.max(0, approxRow - 2); r <= approxRow + 2; r++) {
+        ensureRow(r);
+        const cols = colsInRow(r);
+        for (let c = 0; c < cols; c++) {
+          if (state.grid[r][c] !== null) continue;
+          const pos = gridToPixel(r, c);
+          const d = Math.hypot(pos.x - bx, pos.y - by);
+          if (d < bestDist) {
+            bestDist = d;
+            bestRow = r;
+            bestCol = c;
+          }
+        }
+      }
+
+      if (bestRow === -1) {
+        triggerGameOver();
+        return;
+      }
+
+      ensureRow(bestRow);
+      state.grid[bestRow][bestCol] = color;
+      sfx.stick();
+
+      // 1. BFS for matching same-flavor cluster
+      const visited = new Set();
+      const cluster = [];
+      const queue = [[bestRow, bestCol]];
+      visited.add(`${bestRow},${bestCol}`);
+
+      while (queue.length > 0) {
+        const [r, c] = queue.shift();
+        cluster.push([r, c]);
+        for (const [nr, nc] of getNeighbors(r, c)) {
+          const key = `${nr},${nc}`;
+          if (!visited.has(key) && state.grid[nr][nc] === color) {
+            visited.add(key);
+            queue.push([nr, nc]);
+          }
+        }
+      }
+
+      if (cluster.length >= 3) {
+        state.combo++;
+        let sumX = 0;
+        let sumY = 0;
+        for (const [r, c] of cluster) {
+          const pos = gridToPixel(r, c);
+          sumX += pos.x;
+          sumY += pos.y;
+          spawnCrunchParticles(pos.x, pos.y, color, 9);
+          state.grid[r][c] = null;
+        }
+        const cx = sumX / cluster.length;
+        const cy = sumY / cluster.length;
+        const popPoints = cluster.length * 100 * state.combo;
+        state.score += popPoints;
+        sfx.pop(cluster.length);
+
+        const label = state.combo >= 2
+          ? `${state.combo}콤보 바삭! +${popPoints}`
+          : (cluster.length >= 5 ? `대박 바삭! +${popPoints}` : `바삭! +${popPoints}`);
+        spawnScorePopup(cx, cy, label, '#ffe852', cluster.length >= 5 ? 17 : 14);
+
+        state.cheerTimer = 55;
+        state.cheerText = cluster.length >= 5 || state.combo >= 2 ? '대박 바삭!' : '바삭!';
+
+        // 2. Find floating bubbles not connected to top row (row 0)
+        const anchored = new Set();
+        const aQueue = [];
+        if (state.grid.length > 0) {
+          for (let c = 0; c < state.grid[0].length; c++) {
+            if (state.grid[0][c] !== null) {
+              anchored.add(`0,${c}`);
+              aQueue.push([0, c]);
+            }
+          }
+        }
+
+        while (aQueue.length > 0) {
+          const [r, c] = aQueue.shift();
+          for (const [nr, nc] of getNeighbors(r, c)) {
+            const key = `${nr},${nc}`;
+            if (!anchored.has(key) && state.grid[nr][nc] !== null) {
+              anchored.add(key);
+              aQueue.push([nr, nc]);
+            }
+          }
+        }
+
+        let droppedCount = 0;
+        for (let r = 0; r < state.grid.length; r++) {
+          for (let c = 0; c < state.grid[r].length; c++) {
+            if (state.grid[r][c] !== null && !anchored.has(`${r},${c}`)) {
+              const pos = gridToPixel(r, c);
+              state.fallingBubbles.push({
+                x: pos.x,
+                y: pos.y,
+                vx: (Math.random() - 0.5) * 2.4,
+                vy: -1.5 - Math.random() * 1.5,
+                color: state.grid[r][c],
+                rot: 0,
+                vrot: (Math.random() - 0.5) * 0.16
+              });
+              state.grid[r][c] = null;
+              droppedCount++;
+            }
+          }
+        }
+
+        if (droppedCount > 0) {
+          const dropBonus = Math.min(20000, droppedCount * droppedCount * 100);
+          state.score += dropBonus;
+          sfx.dropBonus();
+          spawnScorePopup(FIELD_X + FIELD_W / 2, cy + 24, `우르르 보너스! +${dropBonus}`, '#8cff66', 15);
+        }
+      } else {
+        state.combo = 0;
+      }
+
+      // Trim empty trailing rows
+      while (state.grid.length > 0 && state.grid[state.grid.length - 1].every(v => v === null)) {
+        state.grid.pop();
+      }
+
+      // Ensure current/next color still exists on board
+      const remaining = getRemainingColors();
+      if (remaining.length === 0) {
+        // Round Clear!
+        state.phase = 'ROUND_CLEAR';
+        state.phaseTimer = 110;
+        state.score += 1000 * state.round;
+        sfx.roundClear();
+        updateHUD();
+        return;
+      }
+
+      if (!remaining.includes(state.currentColor)) state.currentColor = pickNextColor();
+      if (!remaining.includes(state.nextColor)) state.nextColor = pickNextColor();
+
+      // Ceiling drop mechanic (scales by round: 8 / 7 / 6 shots)
+      state.shotsSinceDrop++;
+      if (state.shotsSinceDrop >= getShotsPerDrop(state.round)) {
+        state.shotsSinceDrop = 0;
+        state.ceilingDrops++;
+        state.shakeTimer = 16;
+        sfx.ceilingDrop();
+      }
+
+      updateHUD();
+
+      // Check danger line breach
+      for (let r = 0; r < state.grid.length; r++) {
+        for (let c = 0; c < state.grid[r].length; c++) {
+          if (state.grid[r][c] !== null) {
+            const pos = gridToPixel(r, c);
+            if (pos.y + BUBBLE_R >= DANGER_Y) {
+              triggerGameOver();
+              return;
+            }
+          }
+        }
+      }
+    }
+
+    /**
+     * =========================================================================
+     * MAIN UPDATE LOOP
+     * =========================================================================
+     */
+    function update() {
+      state.frameCount++;
+
+      // Character blink timer
+      state.blinkTimer--;
+      if (state.blinkTimer <= -8) {
+        state.blinkTimer = 110 + Math.floor(Math.random() * 140);
+      }
+
+      if (state.shakeTimer > 0) state.shakeTimer--;
+      if (state.cheerTimer > 0) state.cheerTimer--;
+
+      // Phase timers
+      if (state.phase === 'ROUND_BANNER') {
+        state.phaseTimer--;
+        if (state.phaseTimer <= 0) state.phase = 'PLAYING';
+      } else if (state.phase === 'ROUND_CLEAR') {
+        state.phaseTimer--;
+        if (state.phaseTimer <= 0) loadRound(state.round + 1);
+      }
+
+      // Keyboard aiming
+      if (state.phase === 'PLAYING') {
+        const aimSpeed = 0.032;
+        if (state.keys.left) {
+          state.aimAngle = Math.max(MIN_ANGLE, state.aimAngle - aimSpeed);
+          state.gearAngle -= 0.08;
+        }
+        if (state.keys.right) {
+          state.aimAngle = Math.min(MAX_ANGLE, state.aimAngle + aimSpeed);
+          state.gearAngle += 0.08;
+        }
+      }
+
+      // Active flying bubble physics (sub-stepped for accurate collision)
+      if (state.activeBubble && state.phase === 'PLAYING') {
+        const b = state.activeBubble;
+        const steps = 3;
+        const svx = b.vx / steps;
+        const svy = b.vy / steps;
+        let collided = false;
+
+        for (let s = 0; s < steps; s++) {
+          b.x += svx;
+          b.y += svy;
+
+          // Left / Right wall bounce
+          if (b.x - BUBBLE_R <= FIELD_X) {
+            b.x = FIELD_X + BUBBLE_R;
+            b.vx = Math.abs(b.vx);
+            sfx.bounce();
+          } else if (b.x + BUBBLE_R >= FIELD_X + FIELD_W) {
+            b.x = FIELD_X + FIELD_W - BUBBLE_R;
+            b.vx = -Math.abs(b.vx);
+            sfx.bounce();
+          }
+
+          // Top ceiling collision
+          if (b.y - BUBBLE_R <= getCeilingY()) {
+            b.y = getCeilingY() + BUBBLE_R;
+            collided = true;
+            break;
+          }
+
+          // Grid bubble collision
+          for (let r = 0; r < state.grid.length; r++) {
+            for (let c = 0; c < state.grid[r].length; c++) {
+              if (state.grid[r][c] === null) continue;
+              const pos = gridToPixel(r, c);
+              const dist = Math.hypot(b.x - pos.x, b.y - pos.y);
+              if (dist <= BUBBLE_D - 3.5) {
+                collided = true;
+                break;
+              }
+            }
+            if (collided) break;
+          }
+          if (collided) break;
+        }
+
+        if (collided) {
+          const snapped = state.activeBubble;
+          state.activeBubble = null;
+          snapBubble(snapped.x, snapped.y, snapped.color);
+        }
+      }
+
+      // Update falling bonus bubbles
+      for (let i = state.fallingBubbles.length - 1; i >= 0; i--) {
+        const fb = state.fallingBubbles[i];
+        fb.x += fb.vx;
+        fb.y += fb.vy;
+        fb.vy += 0.38;
+        fb.rot += fb.vrot;
+        if (fb.y - BUBBLE_R > LOGICAL_H + 20) {
+          state.fallingBubbles.splice(i, 1);
+        }
+      }
+
+      // Update crunch particles
+      for (let i = state.particles.length - 1; i >= 0; i--) {
+        const p = state.particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.18;
+        p.rot += p.vrot;
+        p.life--;
+        if (p.life <= 0) state.particles.splice(i, 1);
+      }
+
+      // Update score popups
+      for (let i = state.popups.length - 1; i >= 0; i--) {
+        const pop = state.popups[i];
+        pop.y -= 0.7;
+        pop.life--;
+        if (pop.life <= 0) state.popups.splice(i, 1);
+      }
+    }
+
+    /**
+     * =========================================================================
+     * RENDERING FUNCTIONS (Jjolbyeong Camp Theme + 8-Flavor Guide + Characters)
+     * =========================================================================
+     */
+    function drawBubble(x, y, colorIdx, scale = 1, rot = 0) {
+      const sprite = bubbleSprites[colorIdx];
+      if (!sprite) return;
+      const d = BUBBLE_D * scale;
+      ctx.save();
+      ctx.translate(x, y);
+      if (rot !== 0) ctx.rotate(rot);
+      ctx.drawImage(sprite, -d / 2, -d / 2, d, d);
+      ctx.restore();
+    }
+
+    function drawCamoPanel(x, y, w, h) {
+      // Olive military snack camp base
+      const grad = ctx.createLinearGradient(x, y, x + w, y + h);
+      grad.addColorStop(0, '#465229');
+      grad.addColorStop(0.5, '#333d1d');
+      grad.addColorStop(1, '#232b12');
+      ctx.fillStyle = grad;
+      ctx.fillRect(x, y, w, h);
+
+      // Subtle camo patches
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(x, y, w, h);
+      ctx.clip();
+      const patches = [
+        [24, 52, 46, 26, '#2a3317'],
+        [135, 110, 52, 32, '#536131'],
+        [45, 220, 60, 34, '#242c13'],
+        [140, 310, 48, 28, '#4e5c2e'],
+        [30, 400, 58, 30, '#2a3317'],
+        [120, 445, 50, 26, '#536131']
+      ];
+      for (const [px, py, rw, rh, col] of patches) {
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        ctx.ellipse(x + px, y + py, rw, rh, 0.3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+
+      // Caramel wooden crate border
+      ctx.strokeStyle = '#9e6b2e';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(x + 3, y + 3, w - 6, h - 6);
+      ctx.strokeStyle = '#d9a44e';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(x + 7, y + 7, w - 14, h - 14);
+    }
+
+    function drawSidePanels() {
+      // LEFT PANEL: 8 Jjolbyeong Flavors Encyclopedia
+      drawCamoPanel(0, 0, FIELD_X, LOGICAL_H);
+
+      // Header badge
+      ctx.fillStyle = '#24180c';
+      ctx.beginPath();
+      ctx.roundRect(14, 16, FIELD_X - 28, 34, 8);
+      ctx.fill();
+      ctx.strokeStyle = '#f5c542';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.fillStyle = '#ffe66d';
+      ctx.font = 'bold 16px "Jua", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('★ 쫄병 8가지 맛 ★', FIELD_X / 2, 34);
+
+      // 8 flavor rows (large crisp Jjolbyeong bubble icon + name)
+      const listStartY = 74;
+      const rowStep = 49;
+      for (let i = 0; i < FLAVORS.length; i++) {
+        const fl = FLAVORS[i];
+        const ry = listStartY + i * rowStep;
+
+        // Row card
+        ctx.fillStyle = 'rgba(22, 16, 8, 0.65)';
+        ctx.beginPath();
+        ctx.roundRect(14, ry - 20, FIELD_X - 28, 42, 8);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(245, 197, 66, 0.35)';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+
+        // Crisp Jjolbyeong bubble icon
+        drawBubble(38, ry + 1, i, 1.12);
+
+        // Flavor name & tag
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#fff5d6';
+        ctx.font = '15px "Jua", sans-serif';
+        ctx.fillText(fl.name, 62, ry - 3);
+
+        ctx.fillStyle = fl.ring;
+        ctx.font = '11px "Jua", sans-serif';
+        ctx.fillText(`#${fl.short}쫄병`, 62, ry + 12);
+      }
+
+      // RIGHT PANEL: Snack Camp Mission Status Board
+      const rx = FIELD_X + FIELD_W;
+      drawCamoPanel(rx, 0, FIELD_X, LOGICAL_H);
+
+      // Title banner
+      ctx.fillStyle = '#c91c1c';
+      ctx.beginPath();
+      ctx.roundRect(rx + 16, 18, FIELD_X - 32, 46, 10);
+      ctx.fill();
+      ctx.strokeStyle = '#ffe852';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+
+      ctx.fillStyle = '#ffe852';
+      ctx.font = 'bold 20px "Jua", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('쫄병스낵', rx + FIELD_X / 2, 34);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '12px "Jua", sans-serif';
+      ctx.fillText('바삭! 퍼즐 작전본부', rx + FIELD_X / 2, 52);
+
+      // Status cards
+      const drawCard = (cy, h, title, val, valColor) => {
+        ctx.fillStyle = 'rgba(22, 15, 8, 0.78)';
+        ctx.beginPath();
+        ctx.roundRect(rx + 16, cy, FIELD_X - 32, h, 9);
+        ctx.fill();
+        ctx.strokeStyle = '#c4903d';
+        ctx.lineWidth = 1.8;
+        ctx.stroke();
+
+        ctx.fillStyle = '#e0cfa8';
+        ctx.font = '12px "Jua", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(title, rx + FIELD_X / 2, cy + 16);
+
+        ctx.fillStyle = valColor;
+        ctx.font = 'bold 17px "Press Start 2P", monospace';
+        ctx.fillText(val, rx + FIELD_X / 2, cy + 40);
+      };
+
+      drawCard(80, 58, '현재 점수', String(state.score).padStart(7, '0'), '#ffe66d');
+      drawCard(150, 58, '최고 기록', String(highScore).padStart(7, '0'), '#ff9f43');
+      const roundText = state.round <= TOTAL_CLASSIC_ROUNDS
+        ? `RD ${String(state.round).padStart(2, '0')}/${TOTAL_CLASSIC_ROUNDS}`
+        : `RD ${String(state.round).padStart(2, '0')} ★`;
+      drawCard(220, 58, '진행 라운드', roundText, '#a8ff52');
+
+      // Ceiling Drop Countdown Gauge
+      const gaugeY = 294;
+      ctx.fillStyle = 'rgba(22, 15, 8, 0.78)';
+      ctx.beginPath();
+      ctx.roundRect(rx + 16, gaugeY, FIELD_X - 32, 74, 9);
+      ctx.fill();
+      ctx.strokeStyle = '#c4903d';
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+
+      const maxShots = getShotsPerDrop(state.round);
+      const shotsLeft = maxShots - state.shotsSinceDrop;
+      ctx.fillStyle = shotsLeft <= 2 ? '#ff6b6b' : '#f0dfb4';
+      ctx.font = '13px "Jua", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(shotsLeft <= 2 ? '⚠ 천장 압박 임박!' : '천장 하강 카운터', rx + FIELD_X / 2, gaugeY + 18);
+
+      // Dynamic indicator dots (8 / 7 / 6 depending on round)
+      const dotGap = (FIELD_X - 60) / Math.max(1, maxShots - 1);
+      const dotStart = rx + 30;
+      for (let i = 0; i < maxShots; i++) {
+        const dx = dotStart + i * dotGap;
+        const dy = gaugeY + 46;
+        const active = i < shotsLeft;
+        ctx.beginPath();
+        ctx.arc(dx, dy, 6, 0, Math.PI * 2);
+        ctx.fillStyle = active ? (shotsLeft <= 2 ? '#ff4757' : '#ffe066') : '#382a1a';
+        ctx.fill();
+        ctx.strokeStyle = '#000';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
+
+      // Combo & Tip box
+      const tipY = 384;
+      ctx.fillStyle = 'rgba(22, 15, 8, 0.78)';
+      ctx.beginPath();
+      ctx.roundRect(rx + 16, tipY, FIELD_X - 32, 78, 9);
+      ctx.fill();
+      ctx.strokeStyle = state.combo >= 2 ? '#ffe852' : '#78a832';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.fillStyle = '#a8ff52';
+      ctx.font = '14px "Jua", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(state.combo >= 2 ? `🔥 ${state.combo}연속 콤보!` : '바삭! 공략 팁', rx + FIELD_X / 2, tipY + 22);
+
+      ctx.fillStyle = '#e8dcc0';
+      ctx.font = '12px "Jua", sans-serif';
+      ctx.fillText('같은 맛 쫄병 3개를', rx + FIELD_X / 2, tipY + 44);
+      ctx.fillText('모아 바삭 터트리세요!', rx + FIELD_X / 2, tipY + 62);
+    }
+
+    function drawPlayfieldBackground() {
+      // Dark espresso snack background for max contrast against 8 bright bubbles
+      ctx.fillStyle = '#1b120b';
+      ctx.fillRect(FIELD_X, 0, FIELD_W, LOGICAL_H);
+
+      // Subtle wavy ramen noodle pattern
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(FIELD_X, FIELD_TOP, FIELD_W, FIELD_BOTTOM - FIELD_TOP);
+      ctx.clip();
+
+      ctx.strokeStyle = 'rgba(214, 158, 72, 0.07)';
+      ctx.lineWidth = 3;
+      for (let y = FIELD_TOP + 12; y < FIELD_BOTTOM; y += 26) {
+        ctx.beginPath();
+        for (let x = FIELD_X; x <= FIELD_X + FIELD_W; x += 16) {
+          const wy = y + Math.sin(x * 0.14 + y) * 4;
+          if (x === FIELD_X) ctx.moveTo(x, wy);
+          else ctx.lineTo(x, wy);
+        }
+        ctx.stroke();
+      }
+
+      // Subtle center watermark
+      ctx.fillStyle = 'rgba(255, 224, 130, 0.045)';
+      ctx.font = 'bold 58px "Jua", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('쫄병', FIELD_X + FIELD_W / 2, 235);
+      ctx.font = 'bold 22px "Jua", sans-serif';
+      ctx.fillText('JJOLBYEONG', FIELD_X + FIELD_W / 2, 282);
+      ctx.restore();
+
+      // Top header beam & descending ceiling piston press
+      const ceilY = getCeilingY();
+      if (ceilY > FIELD_TOP) {
+        ctx.fillStyle = '#3d352c';
+        ctx.fillRect(FIELD_X, FIELD_TOP, FIELD_W, ceilY - FIELD_TOP);
+        ctx.strokeStyle = '#5c4e3e';
+        ctx.lineWidth = 2;
+        for (let px = FIELD_X + 24; px < FIELD_X + FIELD_W; px += 32) {
+          ctx.beginPath();
+          ctx.moveTo(px, FIELD_TOP);
+          ctx.lineTo(px, ceilY);
+          ctx.stroke();
+        }
+      }
+
+      // Top golden press bar
+      const barGrad = ctx.createLinearGradient(FIELD_X, ceilY - 10, FIELD_X, ceilY);
+      barGrad.addColorStop(0, '#e3b24c');
+      barGrad.addColorStop(1, '#7a5214');
+      ctx.fillStyle = barGrad;
+      ctx.fillRect(FIELD_X, Math.max(0, ceilY - 10), FIELD_W, 10);
+
+      // Top static arcade frame cap
+      ctx.fillStyle = '#3b2b18';
+      ctx.fillRect(FIELD_X, 0, FIELD_W, FIELD_TOP - 8);
+      ctx.strokeStyle = '#c9933b';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(FIELD_X + 1, 1, FIELD_W - 2, FIELD_TOP - 10);
+
+      ctx.fillStyle = '#ffe66d';
+      ctx.font = '13px "Jua", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('★ 바삭바삭 쫄병스낵 퍼즐 ★', FIELD_X + FIELD_W / 2, 14);
+
+      // Playfield side walls
+      ctx.strokeStyle = '#b58438';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(FIELD_X, 0);
+      ctx.lineTo(FIELD_X, FIELD_BOTTOM);
+      ctx.moveTo(FIELD_X + FIELD_W, 0);
+      ctx.lineTo(FIELD_X + FIELD_W, FIELD_BOTTOM);
+      ctx.stroke();
+
+      // Floor base
+      ctx.fillStyle = '#2d2013';
+      ctx.fillRect(FIELD_X, FIELD_BOTTOM, FIELD_W, LOGICAL_H - FIELD_BOTTOM);
+    }
+
+    function drawDangerLine() {
+      const danger = isDangerClose();
+      const pulse = danger ? 0.55 + 0.45 * Math.sin(state.frameCount * 0.22) : 0.85;
+
+      ctx.save();
+      ctx.strokeStyle = danger ? `rgba(255, 70, 70, ${pulse})` : 'rgba(245, 197, 66, 0.85)';
+      ctx.lineWidth = danger ? 3.5 : 2.5;
+      ctx.setLineDash([8, 6]);
+      ctx.beginPath();
+      ctx.moveTo(FIELD_X + 4, DANGER_Y);
+      ctx.lineTo(FIELD_X + FIELD_W - 4, DANGER_Y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      if (danger && state.phase === 'PLAYING') {
+        ctx.fillStyle = `rgba(255, 85, 85, ${pulse})`;
+        ctx.font = 'bold 11px "Jua", sans-serif';
+        ctx.textAlign = 'right';
+        ctx.fillText('⚠ 위험선!', FIELD_X + FIELD_W - 8, DANGER_Y - 6);
+      }
+      ctx.restore();
+    }
+
+    function drawAimGuide() {
+      if (state.phase !== 'PLAYING' || state.activeBubble) return;
+
+      let x = LAUNCHER_X;
+      let y = LAUNCHER_Y;
+      let dx = Math.cos(state.aimAngle);
+      let dy = Math.sin(state.aimAngle);
+      const step = 13;
+
+      ctx.save();
+      for (let i = 1; i <= 26; i++) {
+        x += dx * step;
+        y += dy * step;
+
+        if (x - BUBBLE_R <= FIELD_X) {
+          x = FIELD_X + BUBBLE_R + (FIELD_X + BUBBLE_R - x);
+          dx = Math.abs(dx);
+        } else if (x + BUBBLE_R >= FIELD_X + FIELD_W) {
+          x = FIELD_X + FIELD_W - BUBBLE_R - (x - (FIELD_X + FIELD_W - BUBBLE_R));
+          dx = -Math.abs(dx);
+        }
+
+        if (y < getCeilingY() + BUBBLE_R) break;
+
+        let hit = false;
+        for (let r = 0; r < state.grid.length; r++) {
+          for (let c = 0; c < state.grid[r].length; c++) {
+            if (state.grid[r][c] === null) continue;
+            const pos = gridToPixel(r, c);
+            if (Math.hypot(x - pos.x, y - pos.y) <= BUBBLE_D - 4) {
+              hit = true;
+              break;
+            }
+          }
+          if (hit) break;
+        }
+
+        const alpha = Math.max(0.15, 1 - i / 28);
+        ctx.beginPath();
+        ctx.arc(x, y, i % 2 === 0 ? 3.2 : 2.3, 0, Math.PI * 2);
+        ctx.fillStyle = i % 2 === 0
+          ? `rgba(255, 232, 82, ${alpha})`
+          : `rgba(255, 255, 255, ${alpha})`;
+        ctx.fill();
+
+        if (hit) break;
+      }
+      ctx.restore();
+    }
+
+    function drawSnackBag(x, y) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(0.78, 0.78);
+      ctx.rotate(-0.12);
+
+      ctx.fillStyle = '#c91a1a';
+      ctx.beginPath();
+      ctx.roundRect(-18, -22, 36, 40, 4);
+      ctx.fill();
+      ctx.strokeStyle = '#520a0a';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Yellow label stripe
+      ctx.fillStyle = '#ffe047';
+      ctx.fillRect(-16, -9, 32, 16);
+
+      ctx.fillStyle = '#241205';
+      ctx.font = 'bold 10px "Jua", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('쫄병', 0, -1);
+
+      // Zig-zag torn top edge
+      ctx.fillStyle = '#e8c48e';
+      ctx.beginPath();
+      ctx.moveTo(-18, -22);
+      ctx.lineTo(-12, -16);
+      ctx.lineTo(-6, -22);
+      ctx.lineTo(0, -16);
+      ctx.lineTo(6, -22);
+      ctx.lineTo(12, -16);
+      ctx.lineTo(18, -22);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    function drawJjolbyeongSoldier(x, y, role) {
+      const danger = isDangerClose() && state.phase === 'PLAYING';
+      const cheering = state.cheerTimer > 0 && state.phase === 'PLAYING';
+      const gameOver = state.phase === 'GAME_OVER';
+      const blinking = state.blinkTimer < 0 && !danger && !gameOver;
+
+      const bounceY = cheering
+        ? -Math.abs(Math.sin(state.frameCount * 0.35)) * 7
+        : Math.sin(state.frameCount * 0.08 + (role === 'left' ? 0 : 2)) * 1.5;
+
+      ctx.save();
+      ctx.translate(x, y + bounceY);
+      ctx.scale(0.9, 0.9);
+
+      // Body (cute olive military uniform)
+      ctx.fillStyle = '#5c732a';
+      ctx.beginPath();
+      ctx.roundRect(-13, 6, 26, 20, 7);
+      ctx.fill();
+      ctx.strokeStyle = '#232e0d';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Belt
+      ctx.fillStyle = '#593514';
+      ctx.fillRect(-12, 16, 24, 4);
+      ctx.fillStyle = '#ffe066';
+      ctx.fillRect(-3, 15.5, 6, 5);
+
+      // Head (crunchy snack face)
+      ctx.beginPath();
+      ctx.arc(0, -4, 15, 0, Math.PI * 2);
+      ctx.fillStyle = '#ffd599';
+      ctx.fill();
+      ctx.strokeStyle = '#3b210e';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Helmet
+      ctx.beginPath();
+      ctx.arc(0, -7, 16, Math.PI, 0);
+      ctx.closePath();
+      ctx.fillStyle = role === 'left' ? '#4f6e22' : '#c92a2a';
+      ctx.fill();
+      ctx.strokeStyle = '#1f1408';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Mini star on helmet
+      drawMiniStar(ctx, 0, -14, 4.5, 2, '#ffe852', '#4a2400');
+
+      // Eyes & expression
+      if (gameOver) {
+        ctx.strokeStyle = '#241205';
+        ctx.lineWidth = 2;
+        for (const sx of [-5, 5]) {
+          ctx.beginPath();
+          ctx.moveTo(sx - 2.5, -5.5);
+          ctx.lineTo(sx + 2.5, -0.5);
+          ctx.moveTo(sx + 2.5, -5.5);
+          ctx.lineTo(sx - 2.5, -0.5);
+          ctx.stroke();
+        }
+      } else if (cheering) {
+        ctx.strokeStyle = '#241205';
+        ctx.lineWidth = 2;
+        for (const sx of [-5, 5]) {
+          ctx.beginPath();
+          ctx.arc(sx, -2, 3, Math.PI * 1.1, Math.PI * 1.9);
+          ctx.stroke();
+        }
+      } else if (blinking) {
+        ctx.strokeStyle = '#241205';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(-7.5, -3);
+        ctx.lineTo(-2.5, -3);
+        ctx.moveTo(2.5, -3);
+        ctx.lineTo(7.5, -3);
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = '#1f1005';
+        ctx.beginPath();
+        ctx.arc(-5, -3, 2.5, 0, Math.PI * 2);
+        ctx.arc(5, -3, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#fff';
+        ctx.beginPath();
+        ctx.arc(-5.7, -3.8, 0.9, 0, Math.PI * 2);
+        ctx.arc(4.3, -3.8, 0.9, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Mouth
+      ctx.strokeStyle = '#3b1808';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      if (danger || gameOver) {
+        ctx.arc(0, 4, 3, 0, Math.PI * 2);
+        ctx.fillStyle = '#c92a2a';
+        ctx.fill();
+      } else {
+        ctx.arc(0, 1.5, 4.5, 0.15, Math.PI - 0.15);
+      }
+      ctx.stroke();
+
+      // Sweat drop when in danger
+      if (danger) {
+        ctx.fillStyle = '#5cd6ff';
+        ctx.beginPath();
+        ctx.arc(13, -8 + (state.frameCount % 16) * 0.3, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Cheer speech bubble on right soldier
+      if (cheering && role === 'right') {
+        ctx.fillStyle = '#fff9db';
+        ctx.beginPath();
+        ctx.roundRect(-24, -44, 52, 20, 8);
+        ctx.fill();
+        ctx.strokeStyle = '#e89611';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.fillStyle = '#c91a1a';
+        ctx.font = 'bold 10px "Jua", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(state.cheerText, 2, -34);
+      }
+
+      ctx.restore();
+    }
+
+    function drawLauncher() {
+      // Snack bag & NEXT bubble neatly aligned on the far left
+      drawSnackBag(FIELD_X + 17, FIELD_BOTTOM - 19);
+
+      // NEXT label & bubble
+      ctx.fillStyle = '#ffe66d';
+      ctx.font = 'bold 9.5px "Press Start 2P", monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('NEXT', FIELD_X + 46, FIELD_BOTTOM - 40);
+      drawBubble(FIELD_X + 46, FIELD_BOTTOM - 18, state.nextColor, 0.78);
+
+      // Two Jjolbyeong soldier characters placed symmetrically (±52px from launcher center)
+      drawJjolbyeongSoldier(LAUNCHER_X - 52, FIELD_BOTTOM - 23, 'left');
+      drawJjolbyeongSoldier(LAUNCHER_X + 52, FIELD_BOTTOM - 23, 'right');
+
+      // Rotating wooden/brass gear wheel behind launcher
+      ctx.save();
+      ctx.translate(LAUNCHER_X, LAUNCHER_Y);
+      ctx.rotate(state.gearAngle);
+      ctx.fillStyle = '#8c5a2b';
+      ctx.strokeStyle = '#f5c542';
+      ctx.lineWidth = 2;
+      const teeth = 10;
+      ctx.beginPath();
+      for (let i = 0; i < teeth * 2; i++) {
+        const r = i % 2 === 0 ? 28 : 22;
+        const a = (i * Math.PI) / teeth;
+        const px = Math.cos(a) * r;
+        const py = Math.sin(a) * r;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+
+      // Rotating pointer arrow
+      ctx.save();
+      ctx.translate(LAUNCHER_X, LAUNCHER_Y);
+      ctx.rotate(state.aimAngle + Math.PI / 2);
+
+      // Brass barrel stem
+      ctx.fillStyle = '#e0a853';
+      ctx.strokeStyle = '#3b210e';
+      ctx.lineWidth = 2;
+      ctx.fillRect(-5, -52, 10, 34);
+      ctx.strokeRect(-5, -52, 10, 34);
+
+      // Red arrow tip
+      ctx.beginPath();
+      ctx.moveTo(0, -68);
+      ctx.lineTo(-11, -48);
+      ctx.lineTo(11, -48);
+      ctx.closePath();
+      ctx.fillStyle = '#e62e2e';
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+
+      // Current loaded bubble in launcher
+      if (!state.activeBubble && state.phase !== 'GAME_OVER') {
+        drawBubble(LAUNCHER_X, LAUNCHER_Y, state.currentColor, 1);
+      }
+
+      // Red Jjolbyeong emblem plate at base of launcher
+      ctx.fillStyle = '#c91a1a';
+      ctx.beginPath();
+      ctx.roundRect(LAUNCHER_X - 20, LAUNCHER_Y + 14, 40, 16, 6);
+      ctx.fill();
+      ctx.strokeStyle = '#ffe852';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.fillStyle = '#ffe852';
+      ctx.font = 'bold 11px "Jua", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('쫄병', LAUNCHER_X, LAUNCHER_Y + 22.5);
+    }
+
+    function drawRoundOverlay() {
+      if (state.phase !== 'ROUND_BANNER' && state.phase !== 'ROUND_CLEAR') return;
+
+      const cx = FIELD_X + FIELD_W / 2;
+      const cy = 152;
+
+      ctx.save();
+      // Classic Puzzle Bobble semi-transparent mesh frame over upper grid
+      ctx.fillStyle = 'rgba(30, 18, 8, 0.62)';
+      ctx.beginPath();
+      ctx.roundRect(cx - 114, cy - 48, 228, 96, 8);
+      ctx.fill();
+
+      // Subtle retro mesh grid lines inside banner
+      ctx.strokeStyle = 'rgba(245, 197, 66, 0.16)';
+      ctx.lineWidth = 1;
+      for (let gx = cx - 108; gx <= cx + 108; gx += 8) {
+        ctx.beginPath();
+        ctx.moveTo(gx, cy - 44);
+        ctx.lineTo(gx, cy + 44);
+        ctx.stroke();
+      }
+      for (let gy = cy - 44; gy <= cy + 44; gy += 8) {
+        ctx.beginPath();
+        ctx.moveTo(cx - 110, gy);
+        ctx.lineTo(cx + 110, gy);
+        ctx.stroke();
+      }
+
+      // Golden metallic arcade border
+      ctx.strokeStyle = '#f5b841';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.roundRect(cx - 114, cy - 48, 228, 96, 8);
+      ctx.stroke();
+      ctx.strokeStyle = '#fff0b3';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(cx - 110, cy - 44, 220, 88, 6);
+      ctx.stroke();
+
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+
+      if (state.phase === 'ROUND_BANNER') {
+        ctx.lineWidth = 5;
+        ctx.strokeStyle = '#001a08';
+        ctx.font = 'bold 26px "Press Start 2P", monospace';
+        ctx.strokeText('ROUND', cx, cy - 16);
+        ctx.fillStyle = '#2cff4b';
+        ctx.fillText('ROUND', cx, cy - 16);
+
+        const rdStr = String(state.round).padStart(2, '0');
+        ctx.strokeText(rdStr, cx, cy + 20);
+        ctx.fillText(rdStr, cx, cy + 20);
+      } else {
+        ctx.fillStyle = '#ffe852';
+        ctx.font = 'bold 21px "Jua", sans-serif';
+        const clearTitle = state.round === TOTAL_CLASSIC_ROUNDS
+          ? '👑 30라운드 올 클리어! 👑'
+          : `★ ROUND ${String(state.round).padStart(2, '0')} 클리어! ★`;
+        ctx.fillText(clearTitle, cx, cy - 12);
+        ctx.fillStyle = '#8cff66';
+        ctx.font = '15px "Jua", sans-serif';
+        ctx.fillText(`클리어 보너스 +${1000 * state.round}`, cx, cy + 20);
+      }
+      ctx.restore();
+    }
+
+    function render() {
+      ctx.save();
+
+      // Screen shake on ceiling drop
+      if (state.shakeTimer > 0) {
+        const sx = (Math.random() - 0.5) * 6;
+        const sy = (Math.random() - 0.5) * 4;
+        ctx.translate(sx, sy);
+      }
+
+      drawPlayfieldBackground();
+      drawSidePanels();
+      drawDangerLine();
+
+      // Grid bubbles (slight warning wobble when 1 shot away from ceiling drop)
+      const wobble = (getShotsPerDrop(state.round) - state.shotsSinceDrop === 1 && state.phase === 'PLAYING')
+        ? Math.sin(state.frameCount * 0.55) * 1.4
+        : 0;
+
+      for (let r = 0; r < state.grid.length; r++) {
+        for (let c = 0; c < state.grid[r].length; c++) {
+          const color = state.grid[r][c];
+          if (color === null) continue;
+          const pos = gridToPixel(r, c);
+          drawBubble(pos.x + wobble, pos.y, color, 1);
+        }
+      }
+
+      drawAimGuide();
+
+      // Active flying bubble
+      if (state.activeBubble) {
+        drawBubble(state.activeBubble.x, state.activeBubble.y, state.activeBubble.color, 1);
+      }
+
+      // Falling bonus bubbles
+      for (const fb of state.fallingBubbles) {
+        drawBubble(fb.x, fb.y, fb.color, 1, fb.rot);
+      }
+
+      // Launcher & Jjolbyeong soldiers
+      drawLauncher();
+
+      // Crunch particles
+      for (const p of state.particles) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size);
+        ctx.restore();
+      }
+
+      // Floating score popups
+      for (const pop of state.popups) {
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, (pop.life / pop.maxLife) * 1.5);
+        ctx.font = `bold ${pop.size}px "Jua", sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = '#1c0e04';
+        ctx.strokeText(pop.text, pop.x, pop.y);
+        ctx.fillStyle = pop.color;
+        ctx.fillText(pop.text, pop.x, pop.y);
+        ctx.restore();
+      }
+
+      drawRoundOverlay();
+      ctx.restore();
+    }
+
+    /**
+     * =========================================================================
+     * RESPONSIVE HIGH-DPI CANVAS & INPUT HANDLERS
+     * =========================================================================
+     */
+    function resizeCanvas() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = LOGICAL_W * dpr;
+      canvas.height = LOGICAL_H * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function pointerToLogical(clientX, clientY) {
+      const rect = canvas.getBoundingClientRect();
+      return {
+        x: ((clientX - rect.left) / rect.width) * LOGICAL_W,
+        y: ((clientY - rect.top) / rect.height) * LOGICAL_H
+      };
+    }
+
+    function aimAt(lx, ly) {
+      const dx = lx - LAUNCHER_X;
+      const dy = ly - LAUNCHER_Y;
+      let angle = Math.atan2(dy, dx);
+      if (dy > -12) {
+        angle = dx < 0 ? MIN_ANGLE : MAX_ANGLE;
+      }
+      const clamped = Math.max(MIN_ANGLE, Math.min(MAX_ANGLE, angle));
+      state.gearAngle += (clamped - state.aimAngle) * 2.2;
+      state.aimAngle = clamped;
+    }
+
+    canvas.addEventListener('mousemove', (e) => {
+      if (state.phase !== 'PLAYING') return;
+      const pt = pointerToLogical(e.clientX, e.clientY);
+      aimAt(pt.x, pt.y);
+    });
+
+    canvas.addEventListener('mousedown', (e) => {
+      if (e.button !== 0) return;
+      if (state.phase !== 'PLAYING') return;
+      const pt = pointerToLogical(e.clientX, e.clientY);
+      aimAt(pt.x, pt.y);
+      fireBubble();
+    });
+
+    canvas.addEventListener('touchstart', (e) => {
+      if (state.phase !== 'PLAYING') return;
+      e.preventDefault();
+      const t = e.touches[0];
+      const pt = pointerToLogical(t.clientX, t.clientY);
+      aimAt(pt.x, pt.y);
+    }, { passive: false });
+
+    canvas.addEventListener('touchmove', (e) => {
+      if (state.phase !== 'PLAYING') return;
+      e.preventDefault();
+      const t = e.touches[0];
+      const pt = pointerToLogical(t.clientX, t.clientY);
+      aimAt(pt.x, pt.y);
+    }, { passive: false });
+
+    canvas.addEventListener('touchend', (e) => {
+      if (state.phase !== 'PLAYING') return;
+      e.preventDefault();
+      fireBubble();
+    }, { passive: false });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+      if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
+        state.keys.left = true;
+        e.preventDefault();
+      } else if (e.code === 'ArrowRight' || e.code === 'KeyD') {
+        state.keys.right = true;
+        e.preventDefault();
+      } else if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+        e.preventDefault();
+        fireBubble();
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+      if (e.code === 'ArrowLeft' || e.code === 'KeyA') state.keys.left = false;
+      if (e.code === 'ArrowRight' || e.code === 'KeyD') state.keys.right = false;
+    });
+
+    boardBtn.addEventListener('click', () => openBoardModal());
+    tabCertBtn.addEventListener('click', () => switchModalTab('cert'));
+    tabBoardBtn.addEventListener('click', () => switchModalTab('board'));
+    submitBoardBtn.addEventListener('click', () => submitBoardScore());
+    copyCertBtn.addEventListener('click', () => copyCertText());
+    downloadCertBtn.addEventListener('click', () => downloadCertImage());
+    closeBoardBtn.addEventListener('click', () => gameOverModal.classList.remove('visible'));
+
+    bgmBtn.addEventListener('click', () => {
+      sfx.bgmEnabled = !sfx.bgmEnabled;
+      bgmBtn.classList.toggle('muted', !sfx.bgmEnabled);
+      bgmBtn.textContent = sfx.bgmEnabled ? '🎵 브금' : '🎵 브금끔';
+      if (sfx.bgmEnabled && !sfx.muted) {
+        sfx.startBgm();
+      } else {
+        sfx.stopBgm();
+      }
+    });
+
+    muteBtn.addEventListener('click', () => {
+      sfx.muted = !sfx.muted;
+      muteBtn.classList.toggle('muted', sfx.muted);
+      muteBtn.textContent = sfx.muted ? '🔇 음소거' : '🔊 소리';
+      if (sfx.muted) {
+        sfx.stopBgm();
+      } else if (sfx.bgmEnabled) {
+        sfx.startBgm();
+      }
+    });
+
+    restartBtn.addEventListener('click', () => resetGame());
+    retryBtn.addEventListener('click', () => resetGame());
+    window.addEventListener('resize', resizeCanvas);
+
+    function unlockAndStartAudio() {
+      if (!sfx.muted && sfx.bgmEnabled) {
+        sfx.startBgm();
+      }
+    }
+    window.addEventListener('pointerdown', unlockAndStartAudio);
+    window.addEventListener('keydown', unlockAndStartAudio);
+    window.addEventListener('touchstart', unlockAndStartAudio, { passive: true });
+
+    function gameLoop() {
+      try {
+        update();
+        render();
+      } catch (err) {
+        console.error('Game loop error:', err);
+      }
+      requestAnimationFrame(gameLoop);
+    }
+
+    function initGame() {
+      try {
+        sfx.isDangerFn = () => state.phase === 'PLAYING' && isDangerClose();
+        sfx.isPausedFn = () => state.phase === 'GAME_OVER' || state.phase === 'ROUND_CLEAR';
+        resizeCanvas();
+        initBubbleSprites();
+        loadRound(1);
+        initScoreBoardStorage();
+        gameLoop();
+      } catch (err) {
+        console.error('Initialization error:', err);
+      }
+    }
+
+    if (document.readyState === 'complete') {
+      initGame();
+    } else {
+      window.addEventListener('load', initGame);
+    }
+  </script>
+</body>
+</html>
